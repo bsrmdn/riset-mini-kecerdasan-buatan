@@ -1,0 +1,29 @@
+# Raw datasets & archives
+*.zip
+dataset/*.csv
+dataset/*.zip
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# LaTeX build artifacts
+*.aux
+*.log
+*.out
+*.toc
+*.bbl
+*.blg
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.pdfsync
+
+# OS & editor files
+.DS_Store
+Thumbs.db

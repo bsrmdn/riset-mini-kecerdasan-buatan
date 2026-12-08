@@ -1,0 +1,99 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[indonesian]{babel}
+\usepackage[left=1.5cm,right=1.5cm,top=1.2cm,bottom=1.2cm]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+
+\titleformat{\section}{\small\bfseries\uppercase}{}{0em}{}[\vspace{-2pt}]
+\titlespacing*{\section}{0pt}{6pt}{2pt}
+
+\setlist[enumerate]{nosep,leftmargin=1.5em,itemsep=1pt}
+\setlist[itemize]{nosep,leftmargin=1.3em,itemsep=1pt}
+
+\begin{document}
+
+\begin{center}
+  {\footnotesize\textbf{PROPOSAL RISET MINI --- MK TIF1347 KECERDASAN BUATAN (MILESTONE 1)}}\\[2pt]
+  {\normalsize\textbf{Perbandingan Bayesian Network dan Multi-Layer Perceptron (PyTorch) untuk Prediksi Risiko Diabetes pada Data Kesehatan Tidak Seimbang: Analisis Akurasi, Kalibrasi Probabilitas, dan Interpretabilitas}}
+\end{center}
+
+\vspace{2pt}
+{\footnotesize
+\begin{tabular}{@{}p{3.6cm}p{13.9cm}@{}}
+\toprule
+\textbf{Kelompok / Kelas} & \textbf{[Nomor Kelompok]} / \textbf{[Kelas / Program Studi / Institusi]} \\
+\textbf{Anggota Kelompok} & \textbf{[Nama Anggota 1 / NIM]}, \textbf{[Nama Anggota 2 / NIM]}, \textbf{[Nama Anggota 3 / NIM (opsional)]} \\
+\textbf{Rumpun Topik} & Lintas Rumpun \textbf{C} (Penalaran Probabilistik --- Bayesian) $\times$ \textbf{E} (Deep Learning --- ANN) \\
+\textbf{Dataset Kaggle} & \textit{Diabetes Health Indicators Dataset} (Alex Teboul, 2021) --- \url{https://www.kaggle.com/datasets/alexteboul/diabetes-health-indicators-dataset} \\
+\bottomrule
+\end{tabular}
+}
+
+\section*{1. Latar Belakang dan Rumusan Masalah}
+{\small
+Deteksi dini risiko diabetes dari data survei kesehatan populasi penting untuk skrining preventif berbiaya rendah \cite{raghupathi2017}, namun menghadapi ketidakseimbangan kelas dan ketiadaan hasil pemeriksaan laboratorium. Model \textit{deep learning} seperti Multi-Layer Perceptron (MLP) unggul dalam menangkap interaksi fitur non-linear, tetapi bersifat \textit{black-box} dan cenderung \textit{overconfident} \cite{guo2017}, sedangkan Bayesian Network (BN) memodelkan ketergantungan bersyarat secara eksplisit melalui Directed Acyclic Graph (DAG) \cite{friedman1997}. Riset ini menjawab tiga rumusan masalah terukur:
+\begin{enumerate}
+  \item Bagaimana perbandingan performa klasifikasi (\textit{Macro-F1}, \textit{PR-AUC}, \textit{ROC-AUC}, dan \textit{Recall} kelas positif) antara BN dan MLP PyTorch terhadap \textit{baseline} Naive Bayes dan Logistic Regression pada data risiko diabetes tidak seimbang?
+  \item Bagaimana kualitas kalibrasi probabilitas (\textit{Brier Score} dan \textit{Expected Calibration Error / ECE}) kedua metode, serta sejauh mana \textit{Temperature Scaling} memperbaiki kalibrasi MLP?
+  \item Bagaimana \textit{trade-off} interpretabilitas struktur DAG serta \textit{Markov Blanket} target pada BN dibandingkan sifat \textit{black-box} MLP, dan pada profil pasien seperti apa kedua model paling sering mengalami \textit{false negative}?
+\end{enumerate}
+}
+
+\section*{2. Formulasi Agen Cerdas (PEAS)}
+{\small
+Sistem prediksi risiko diabetes diformulasikan sebagai agen klasifikasi probabilistik berbasis PEAS:
+\begin{itemize}
+  \item \textbf{Performance Measure (P):} \textit{Macro-F1}, \textit{PR-AUC}, \textit{Recall} kelas berisiko, \textit{Brier Score}, \textit{ECE}, dan waktu inferensi.
+  \item \textbf{Environment (E):} Data survei kesehatan populasi CDC BRFSS 2015 yang tidak seimbang. Sifat lingkungan: \textit{partially observable} (tanpa kadar glukosa/HbA1c), \textit{stochastic} (profil gejala sama dapat berstatus berbeda), \textit{episodic} (tiap pasien independen), \textit{static} (data tetap saat inferensi), dan \textit{discrete} (keputusan biner serta mayoritas fitur kategorikal/ordinal).
+  \item \textbf{Actuators (A):} Estimasi probabilitas risiko $P(Y=1 \mid \mathbf{x})$ dan keputusan klasifikasi biner (berisiko / tidak berisiko).
+  \item \textbf{Sensors (S):} Vektor 21 fitur indikator kesehatan, perilaku, dan demografi pasien.
+\end{itemize}
+}
+
+\section*{3. Dataset dan Strategi Pra-pemrosesan}
+{\small
+Dataset menggunakan berkas \texttt{diabetes\_012\_health\_indicators\_BRFSS2015.csv} \cite{teboul2021} dari survei anonim CDC BRFSS 2015 berlisensi \textbf{CC0: Public Domain} (etis dan tanpa informasi identitas pribadi). Dataset terdiri atas \textbf{253.680 sampel} dan \textbf{21 fitur} (\texttt{HighBP}, \texttt{HighChol}, \texttt{CholCheck}, \texttt{BMI}, \texttt{Smoker}, \texttt{Stroke}, \texttt{HeartDiseaseorAttack}, \texttt{PhysActivity}, \texttt{Fruits}, \texttt{Veggies}, \texttt{HvyAlcoholConsump}, \texttt{AnyHealthcare}, \texttt{NoDocbcCost}, \texttt{GenHlth}, \texttt{MentHlth}, \texttt{PhysHlth}, \texttt{DiffWalk}, \texttt{Sex}, \texttt{Age}, \texttt{Education}, \texttt{Income}) serta target \texttt{Diabetes\_012} (\texttt{0}: 213.703 / 84,24\%; \texttt{1} prediabetes: 4.631 / 1,83\%; \texttt{2} diabetes: 35.346 / 13,93\%). Sesuai tujuan skrining risiko dini, target dirumuskan secara biner menjadi \texttt{Diabetes\_binary = (Diabetes\_012 > 0)}, menghasilkan \textbf{39.977 sampel berisiko (15,76\%)} vs \textbf{213.703 negatif (84,24\%)}. Seluruh 253.680 sampel dipertahankan untuk menjaga distribusi prior populasi $P(Y)$ dalam evaluasi kalibrasi probabilitas (dengan mencatat 23.899 profil survei identik sebagai responden berbeda yang memiliki kombinasi fitur diskret sama). Untuk mencegah kebocoran data, seluruh transformasi (diskretisasi \texttt{BMI}, \texttt{MentHlth}, \texttt{PhysHlth} untuk BN serta standardisasi fitur untuk MLP/Logistic Regression) di-\textit{fit} hanya pada data latih.
+}
+
+\section*{4. Metode Utama, Baseline, dan Rancangan Eksperimen}
+{\small
+Eksperimen memakai pembagian \textit{Stratified Split} \textbf{70\% Train / 15\% Validation / 15\% Test} pada seluruh data, diulang dengan \textbf{5 \textit{random seed}} (dilaporkan sebagai rata-rata $\pm$ simpangan baku). \textit{Test set} dikunci penuh dan tidak digunakan untuk pemilihan \textit{hyperparameter}, \textit{early stopping}, \textit{threshold tuning}, maupun kalibrasi \textit{Temperature Scaling}.
+
+\vspace{2pt}
+\begin{tabular}{@{}p{3.4cm}p{5.3cm}p{8.2cm}@{}}
+\toprule
+\textbf{Peran Model} & \textbf{Metode \& Pustaka} & \textbf{Konfigurasi \& Peran Eksperimen} \\
+\midrule
+\textit{Baseline} 1 & Naive Bayes (\texttt{scikit-learn}) & Asumsi independensi kondisional antar fitur sebagai pembanding dasar BN. \\
+\textit{Baseline} 2 & Logistic Regression (\texttt{scikit-learn}) & Model linear terkalibrasi sebagai pembanding linear terhadap MLP. \\
+Metode Utama 1 (C) & Bayesian Network (\texttt{pgmpy}) & \textit{Structure learning} Hill-Climb + skor BIC (\texttt{max\_indegree} dibatasi) dan \textit{parameter learning} Bayesian Estimator (BDeu); inspeksi DAG \& \textit{Markov Blanket}. \\
+Metode Utama 2 (E) & MLP (\texttt{PyTorch}) + \textit{Temp. Scaling} & Arsitektur tabular (\textit{Linear + Norm + ReLU + Dropout}) dengan \texttt{BCEWithLogitsLoss} dan kalibrasi \textit{post-hoc Temperature Scaling} \cite{guo2017} di \textit{validation set}. \\
+\bottomrule
+\end{tabular}
+\vspace{2pt}
+
+Selain perbandingan metrik klasifikasi dan kalibrasi di atas, analisis akan mencakup kajian kesalahan pada kasus \textit{false negative} untuk mengidentifikasi keterbatasan model pada profil pasien berisiko.
+}
+
+\renewcommand{\refname}{5. Referensi Awal}
+\begin{thebibliography}{9}\small\setlength{\itemsep}{1pt}
+\bibitem{friedman1997} N. Friedman, D. Geiger, and M. Goldszmidt, ``Bayesian Network Classifiers,'' \textit{Machine Learning}, vol. 29, no. 2--3, pp. 131--163, 1997, doi: 10.1023/A:1007465528199.
+\bibitem{guo2017} C. Guo, G. Pleiss, Y. Sun, and K. Q. Weinberger, ``On Calibration of Modern Neural Networks,'' in \textit{Proc. 34th Int. Conf. Machine Learning (ICML)}, Sydney, Australia, PMLR, vol. 70, pp. 1321--1330, 2017.
+\bibitem{raghupathi2017} V. Raghupathi and W. Raghupathi, ``Preventive Healthcare: A Neural Network Analysis of Behavioral Habits and Chronic Diseases,'' \textit{Healthcare}, vol. 5, no. 1, art. 8, Feb. 2017, doi: 10.3390/healthcare5010008.
+\bibitem{teboul2021} A. Teboul, ``Diabetes Health Indicators Dataset,'' Kaggle, 2021. [Online]. Available: \url{https://www.kaggle.com/datasets/alexteboul/diabetes-health-indicators-dataset}.
+\end{thebibliography}
+
+\end{document}
