@@ -1,0 +1,22 @@
+feature,parent_count,child_count,spouse_count,mb_count,mb_frequency,dominant_role
+GenHlth,5,0,0,5,1.0,Parent
+HighBP,3,2,0,5,1.0,Parent
+Age,3,0,2,5,1.0,Parent
+Income,1,0,4,5,1.0,Spouse
+BMI,0,5,0,5,1.0,Child
+HighChol,0,5,0,5,1.0,Child
+HvyAlcoholConsump,0,5,0,5,1.0,Child
+Smoker,0,0,5,5,1.0,Spouse
+PhysHlth,1,0,0,1,0.2,Parent
+AnyHealthcare,0,0,0,0,0.0,Outside MB
+CholCheck,0,0,0,0,0.0,Outside MB
+DiffWalk,0,0,0,0,0.0,Outside MB
+Education,0,0,0,0,0.0,Outside MB
+Fruits,0,0,0,0,0.0,Outside MB
+HeartDiseaseorAttack,0,0,0,0,0.0,Outside MB
+MentHlth,0,0,0,0,0.0,Outside MB
+NoDocbcCost,0,0,0,0,0.0,Outside MB
+PhysActivity,0,0,0,0,0.0,Outside MB
+Sex,0,0,0,0,0.0,Outside MB
+Stroke,0,0,0,0,0.0,Outside MB
+Veggies,0,0,0,0,0.0,Outside MB

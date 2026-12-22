@@ -8,6 +8,9 @@ DATASET_PATH = PROJECT_ROOT / "dataset" / "diabetes_012_health_indicators_BRFSS2
 OUTPUTS_DIR = PROJECT_ROOT / "outputs"
 EDA_OUTPUT_DIR = OUTPUTS_DIR / "eda"
 BASELINE_OUTPUT_DIR = OUTPUTS_DIR / "baselines"
+BN_OUTPUT_DIR = OUTPUTS_DIR / "bayesian_network"
+MLP_OUTPUT_DIR = OUTPUTS_DIR / "mlp"
+COMPARISON_OUTPUT_DIR = OUTPUTS_DIR / "comparison"
 FIGURES_DIR = OUTPUTS_DIR / "figures"
 
 TARGET_RAW = "Diabetes_012"

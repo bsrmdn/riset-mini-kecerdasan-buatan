@@ -7,4 +7,7 @@ __all__ = [
     "metrics",
     "eda",
     "baselines",
+    "bayesian_network",
+    "mlp",
+    "comparison",
 ]

@@ -16,26 +16,39 @@ AI-paper/
 │   └── diabetes_012_health_indicators_BRFSS2015.csv
 ├── proposal/                                    # Luaran Milestone 1 (Proposal 1 halaman)
 ├── references/                                  # PDF literatur inti terunduh
-├── paper/                                       # Draf abstrak & paper IEEE
+├── paper/
+│   └── abstract.md                              # Abstrak IEEE Bahasa Inggris (terisi angka empiris)
 ├── presentation/                                # Slide presentasi progres
 ├── reports/
-│   └── milestone2_eksperimen_awal.md            # Laporan progres Milestone 2
-├── src/diabetes_risk/                           # Paket Python modular (reusable untuk BN & MLP)
+│   ├── milestone2_eksperimen_awal.md            # Laporan progres Milestone 2 (EDA + 4 Baseline)
+│   └── eksperimen_utama.md                      # Laporan lengkap Lintas Rumpun C × E (9 model)
+├── src/diabetes_risk/                           # Paket Python modular
 │   ├── config.py                                # Path, seed (5 seed), daftar fitur, batas bin klinis
 │   ├── data.py                                  # Loader, validasi skema, stratified split 70/15/15
 │   ├── preprocessing.py                         # ClinicalDiscretizer (WHO/klinis) & StandardScaler
 │   ├── metrics.py                               # Macro-F1, PR-AUC, ROC-AUC, Brier, ECE (15 bin), tuning τ*
 │   ├── eda.py                                   # Ringkasan EDA + 4 grafik 300 DPI
-│   └── baselines.py                             # 4 varian baseline (5 seed) + FN error analysis + 3 grafik
+│   ├── baselines.py                             # 4 varian baseline (5 seed) + FN error analysis + 3 grafik
+│   ├── bayesian_network.py                      # Hill-Climb + BIC (pgmpy), BDeu, exact MB inference, DAG plot
+│   ├── mlp.py                                   # PyTorch MLP (21→128→64→1) + Temperature Scaling + pos_weight
+│   └── comparison.py                            # Perbandingan 9 model, uji statistik berpasangan, 4 grafik
 ├── scripts/
 │   ├── run_eda.py                               # Menjalankan EDA saja
 │   ├── run_baselines.py                         # Menjalankan 4 baseline 5 seed saja
-│   └── run_all_milestone2.py                    # Menjalankan seluruh pipeline Milestone 2
+│   ├── run_bn.py                                # Menjalankan Bayesian Network 5 seed saja
+│   ├── run_mlp.py                               # Menjalankan PyTorch MLP 5 seed saja
+│   ├── run_comparison.py                        # Menggabungkan hasil & uji statistik berpasangan
+│   ├── run_all_milestone2.py                    # Menjalankan pipeline Milestone 2 (EDA + Baseline)
+│   └── run_all_experiments.py                   # Menjalankan SELURUH pipeline (EDA → Comparison)
 ├── tests/
-│   └── test_pipeline.py                         # Unit test anti-leakage, binning, ECE, determinisme
-├── outputs/                                     # Artefak hasil eksperimen (JSON, CSV, PNG)
+│   ├── test_pipeline.py                         # Unit test split, binning WHO, ECE, determinisme
+│   └── test_main_experiments.py                 # Unit test exact BN vs VE, MB collider, MLP, TS, stats
+├── outputs/                                     # Artefak hasil eksperimen (JSON, CSV, NPZ, PNG)
 │   ├── eda/
 │   ├── baselines/
+│   ├── bayesian_network/
+│   ├── mlp/
+│   ├── comparison/
 │   └── figures/
 ├── pyproject.toml                               # Konfigurasi paket & dependensi
 └── uv.lock                                      # Versi paket terkunci untuk reproduktibilitas
@@ -46,9 +59,10 @@ AI-paper/
 ## 2. Prasyarat & Dataset
 
 1. **Python 3.12** dan **[uv](https://docs.astral.sh/uv/)** terpasang.
-2. Unduh **Diabetes Health Indicators Dataset** (Alex Teboul, 2021 — lisensi CC0: Public Domain) dari Kaggle:
+2. GPU NVIDIA dengan dukungan CUDA bersifat opsional — skrip MLP otomatis menggunakan `cuda` bila tersedia dan jatuh kembali ke `cpu` bila tidak tersedia.
+3. Unduh **Diabetes Health Indicators Dataset** (Alex Teboul, 2021 — lisensi CC0: Public Domain) dari Kaggle:
    https://www.kaggle.com/datasets/alexteboul/diabetes-health-indicators-dataset
-3. Ekstrak berkas `diabetes_012_health_indicators_BRFSS2015.csv` (253.680 baris × 22 kolom, 0 nilai hilang) ke folder:
+4. Ekstrak berkas `diabetes_012_health_indicators_BRFSS2015.csv` (253.680 baris × 22 kolom, 0 nilai hilang) ke folder:
    ```text
    dataset/diabetes_012_health_indicators_BRFSS2015.csv
    ```
@@ -63,26 +77,34 @@ Jalankan dari root repositori:
 uv sync --python 3.12
 ```
 
-*(Catatan: `scikit-learn 1.10+` menampilkan `FutureWarning` untuk argumen `C=1.0` pada `LogisticRegression`; parameter `C=1.0` tetap dipertahankan agar kompatibel dengan versi `scikit-learn 1.5–1.9` seperti pada Google Colab dan Kaggle.)*
+- Dependensi inti: `numpy`, `pandas`, `scikit-learn`, `scipy`, `matplotlib`, `seaborn`, `torch` (CUDA 13.2 pada PyPI standar), `pgmpy` (`1.1.2`), dan `networkx`.
+- Pada koneksi jaringan lambat/tidak stabil saat mengunduh *wheel* CUDA PyTorch, gunakan:
+  ```bash
+  UV_CONCURRENT_DOWNLOADS=1 UV_HTTP_TIMEOUT=300 uv sync --python 3.12
+  ```
+- *(Catatan: `scikit-learn 1.10+` mencetak `FutureWarning` untuk argumen `C=1.0` pada `LogisticRegression`; parameter `C=1.0` tetap dipertahankan agar kompatibel dengan `scikit-learn 1.5–1.9` pada Google Colab dan Kaggle.)*
 
 ---
 
-## 4. Menjalankan Pengujian & Reproduksi Milestone 2
+## 4. Menjalankan Pengujian & Reproduksi Penuh
 
-### Uji Unit (Anti-Leakage, Binning Klinis, ECE, Determinisme)
+### Uji Unit (11 Pengujian)
 ```bash
 uv run --no-sync pytest -v
 ```
 
-### Jalankan Seluruh Pipeline Milestone 2 (1 Perintah)
+### Jalankan Seluruh Pipeline Riset (1 Perintah)
 ```bash
-uv run --no-sync python scripts/run_all_milestone2.py
+uv run --no-sync python scripts/run_all_experiments.py
 ```
 
-Atau jalankan secara terpisah:
+### Atau Jalankan Per Tahap
 ```bash
 uv run --no-sync python scripts/run_eda.py
 uv run --no-sync python scripts/run_baselines.py
+uv run --no-sync python scripts/run_bn.py
+uv run --no-sync python scripts/run_mlp.py
+uv run --no-sync python scripts/run_comparison.py
 ```
 
 ---
@@ -91,21 +113,10 @@ uv run --no-sync python scripts/run_baselines.py
 
 - **EDA (`outputs/eda/`):** `dataset_overview.json`, `feature_summary.csv`, `risk_rate_by_feature.csv`.
 - **Baseline 5 seed (`outputs/baselines/`):** `per_seed_results.csv`, `summary_results.csv`, `fn_error_analysis_per_seed.csv`, `fn_error_analysis.csv`, `experiment_metadata.json`.
-- **Grafik 300 DPI (`outputs/figures/`):**
-  - `eda_class_distribution.png`
-  - `eda_feature_risk_rates.png`
-  - `eda_correlation_heatmap.png`
-  - `eda_numeric_distributions.png`
-  - `baseline_pr_roc_curves.png`
-  - `baseline_reliability_diagram.png`
-  - `baseline_metrics_comparison.png`
-
----
-
-## 6. Protokol Integrasi Model Lanjutan (Tahap Berikutnya)
-
-Modul `src/diabetes_risk/` sudah dirancang agar metode utama lintas rumpun berikutnya memakai **pembagian data, transformasi, dan metrik yang identik**:
-
-- **Bayesian Network (`pgmpy` — Rumpun C):** Gunakan `make_stratified_splits(..., seed)` dan `ClinicalDiscretizer().fit(X_train)` agar ruang variabel diskret sama persis dengan `CategoricalNB`.
-- **Multi-Layer Perceptron (`PyTorch` — Rumpun E) + Temperature Scaling:** Gunakan `make_stratified_splits(..., seed)` dan `build_continuous_scaler().fit(X_train)` agar input kontinu dan kalibrasi *post-hoc* di *validation set* terukur secara adil terhadap `LogisticRegression`.
-- **Evaluasi Terpadu:** Semua prediksi probabilitas diuji lewat `tune_threshold_macro_f1()` (hanya di *validation set*) dan `evaluate_predictions()` (di *test set* terkunci) dengan `SEEDS = (42, 123, 456, 789, 2026)` dan `ECE_N_BINS = 15`.
+- **Bayesian Network 5 seed (`outputs/bayesian_network/`):** `per_seed_results.csv`, `summary_results.csv`, `bn_structure_per_seed.json`, `dag_edges_stability.csv`, `markov_blanket_stability.csv`, `fn_error_analysis_per_seed.csv`, `fn_error_analysis.csv`, `seed42_test_probs.npz`, `experiment_metadata.json`.
+- **PyTorch MLP 5 seed (`outputs/mlp/`):** `per_seed_results.csv`, `summary_results.csv`, `temperature_summary.csv`, `training_curves_seed42.csv`, `fn_error_analysis_per_seed.csv`, `fn_error_analysis.csv`, `seed42_test_probs.npz`, `experiment_metadata.json`.
+- **Perbandingan & Uji Statistik (`outputs/comparison/`):** `all_models_per_seed.csv`, `all_models_summary.csv`, `statistical_tests.csv`, `fn_comparison_summary.csv`.
+- **Grafik 300 DPI (`outputs/figures/`, 12 berkas):**
+  - EDA: `eda_class_distribution.png`, `eda_feature_risk_rates.png`, `eda_correlation_heatmap.png`, `eda_numeric_distributions.png`.
+  - Baseline: `baseline_pr_roc_curves.png`, `baseline_reliability_diagram.png`, `baseline_metrics_comparison.png`.
+  - Utama (C × E): `bn_dag_markov_blanket.png`, `main_pr_roc_curves.png`, `main_reliability_calibration.png`, `main_metrics_tradeoff.png`, `main_fn_error_profiles.png`.
