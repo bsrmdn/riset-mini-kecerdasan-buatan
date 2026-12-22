@@ -1,0 +1,47 @@
+{
+  "n_rows": 253680,
+  "n_features": 21,
+  "n_columns_raw": 22,
+  "missing_values": 0,
+  "exact_duplicates": 23899,
+  "exact_duplicates_pct": 9.42,
+  "exact_duplicates_by_binary_class": {
+    "0_non_diabetic": 23648,
+    "1_at_risk": 251
+  },
+  "unique_rows": 229781,
+  "original_3class": {
+    "0": {
+      "count": 213703,
+      "pct": 84.24
+    },
+    "1": {
+      "count": 4631,
+      "pct": 1.83
+    },
+    "2": {
+      "count": 35346,
+      "pct": 13.93
+    }
+  },
+  "binary_target_full": {
+    "0": {
+      "count": 213703,
+      "pct": 84.24
+    },
+    "1": {
+      "count": 39977,
+      "pct": 15.76
+    }
+  },
+  "binary_target_deduplicated": {
+    "0": {
+      "count": 190055,
+      "pct": 82.71
+    },
+    "1": {
+      "count": 39726,
+      "pct": 17.29
+    }
+  }
+}

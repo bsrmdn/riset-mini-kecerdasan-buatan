@@ -1,0 +1,39 @@
+feature,group,stratum,count,pos_count,risk_rate_pct
+HighBP,binary,0,144851,10460,7.22
+HighBP,binary,1,108829,29517,27.12
+HighChol,binary,0,146089,13416,9.18
+HighChol,binary,1,107591,26561,24.69
+CholCheck,binary,0,9470,303,3.2
+CholCheck,binary,1,244210,39674,16.25
+Smoker,binary,0,141257,19378,13.72
+Smoker,binary,1,112423,20599,18.32
+Stroke,binary,0,243388,36444,14.97
+Stroke,binary,1,10292,3533,34.33
+HeartDiseaseorAttack,binary,0,229787,31435,13.68
+HeartDiseaseorAttack,binary,1,23893,8542,35.75
+PhysActivity,binary,0,61760,14548,23.56
+PhysActivity,binary,1,191920,25429,13.25
+Fruits,binary,0,92782,16495,17.78
+Fruits,binary,1,160898,23482,14.59
+Veggies,binary,0,47839,9680,20.23
+Veggies,binary,1,205841,30297,14.72
+HvyAlcoholConsump,binary,0,239424,38937,16.26
+HvyAlcoholConsump,binary,1,14256,1040,7.3
+AnyHealthcare,binary,0,12417,1676,13.5
+AnyHealthcare,binary,1,241263,38301,15.88
+NoDocbcCost,binary,0,232326,35636,15.34
+NoDocbcCost,binary,1,21354,4341,20.33
+DiffWalk,binary,0,211005,25571,12.12
+DiffWalk,binary,1,42675,14406,33.76
+Sex,binary,0,141974,21015,14.8
+Sex,binary,1,111706,18962,16.97
+BMI_WHO,who_bmi,<18.5 (Underweight),3127,197,6.3
+BMI_WHO,who_bmi,18.5-24.9 (Normal),68953,4617,6.7
+BMI_WHO,who_bmi,25.0-29.9 (Overweight),93749,12218,13.03
+BMI_WHO,who_bmi,30.0-34.9 (Obesity I),53451,11596,21.69
+BMI_WHO,who_bmi,>=35.0 (Obesity II+),34400,11349,32.99
+GenHlth,ordinal,1 (Excellent),45299,1453,3.21
+GenHlth,ordinal,2 (Very good),89084,7595,8.53
+GenHlth,ordinal,3 (Good),75646,15185,20.07
+GenHlth,ordinal,4 (Fair),31570,10815,34.26
+GenHlth,ordinal,5 (Poor),12081,4929,40.8
