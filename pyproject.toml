@@ -18,6 +18,8 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest>=8.0",
+    "python-pptx>=1.0",
+    "reportlab>=4.2",
 ]
 
 [build-system]
