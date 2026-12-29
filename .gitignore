@@ -29,3 +29,6 @@ venv/
 Thumbs.db
 
 presentation/*.pdf
+
+# Nested peer-review repository of another group
+peer-reviewing/

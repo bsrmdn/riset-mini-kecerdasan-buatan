@@ -14,12 +14,18 @@ except ImportError:
     from pgmpy.models import BayesianNetwork as BNModelClass
 
 from diabetes_risk.bayesian_network import extract_markov_blanket, predict_proba_bn_exact
-from diabetes_risk.comparison import paired_statistical_comparison
+from diabetes_risk.comparison import (
+    evaluate_screening_thresholds,
+    holm_bonferroni,
+    paired_statistical_comparison,
+    tost_equivalence_paired,
+)
 from diabetes_risk.mlp import (
     TabularMLP,
     fit_temperature_scaling,
     sigmoid_np,
 )
+from diabetes_risk.sensitivity import make_group_by_profile_splits
 
 
 def _build_synthetic_bn() -> tuple[BNModelClass, pd.DataFrame]:
@@ -132,3 +138,58 @@ def test_paired_statistical_comparison_values() -> None:
     assert res["t_pvalue"].iloc[0] < 0.001
     assert res["sig_p05"].iloc[0]
     assert res["cohens_dz"].iloc[0] > 5.0
+
+
+def test_holm_bonferroni_and_tost_equivalence() -> None:
+    raw = np.array([0.04, 0.01, 0.03, 0.20])
+    adj = holm_bonferroni(raw)
+    # Expected sorted order: 0.01*4=0.04, 0.03*3=0.09, 0.04*2=0.09 (monotone max), 0.20*1=0.20
+    expected = np.array([0.09, 0.04, 0.09, 0.20])
+    assert np.allclose(adj, expected, atol=1e-12)
+    assert np.all((adj >= 0.0) & (adj <= 1.0))
+
+    diff_equiv = np.array([-0.001, 0.0005, -0.0008, 0.0012, -0.0002])
+    p_tost, lo90, hi90 = tost_equivalence_paired(diff_equiv, margin=0.005)
+    assert p_tost < 0.01
+    assert lo90 > -0.005 and hi90 < 0.005
+
+    diff_large = np.array([0.010, 0.012, 0.009, 0.011, 0.010])
+    p_tost_large, _, _ = tost_equivalence_paired(diff_large, margin=0.005)
+    assert p_tost_large > 0.50
+
+
+def test_group_by_profile_splits_zero_overlap() -> None:
+    rng = np.random.default_rng(7)
+    base_profiles = rng.integers(0, 3, size=(120, 4))
+    # Repeat profiles so naive splitting would leak identical profiles across partitions.
+    repeated = np.repeat(base_profiles, repeats=3, axis=0)
+    X = pd.DataFrame(repeated, columns=["F1", "F2", "F3", "F4"])
+    y = rng.binomial(1, 0.25, size=len(X))
+
+    tr, va, te = make_group_by_profile_splits(X, y, seed=42)
+    assert len(tr) + len(va) + len(te) == len(X)
+    g_tr = set(map(tuple, X.iloc[tr].to_numpy()))
+    g_va = set(map(tuple, X.iloc[va].to_numpy()))
+    g_te = set(map(tuple, X.iloc[te].to_numpy()))
+    assert g_tr.isdisjoint(g_va)
+    assert g_tr.isdisjoint(g_te)
+    assert g_va.isdisjoint(g_te)
+
+
+def test_screening_thresholds_monotonic_recall() -> None:
+    rng = np.random.default_rng(99)
+    y = rng.binomial(1, 0.2, size=2000)
+    probs = np.clip(0.15 + 0.5 * y + rng.normal(0, 0.2, size=2000), 0.01, 0.99)
+    probs_map = {
+        "CategoricalNB": probs,
+        "LogisticRegression": probs,
+        "BayesianNetwork": probs,
+        "MLP + Temp. Scaling": probs,
+    }
+    tuned = {m: 0.30 for m in probs_map}
+    df = evaluate_screening_thresholds(y, probs_map, tuned_thresholds=tuned)
+    sub = df[df["model"] == "MLP + Temp. Scaling"].sort_values("threshold")
+    recalls = sub["sensitivity"].to_numpy()
+    specs = sub["specificity"].to_numpy()
+    assert np.all(np.diff(recalls) <= 1e-12)
+    assert np.all(np.diff(specs) >= -1e-12)

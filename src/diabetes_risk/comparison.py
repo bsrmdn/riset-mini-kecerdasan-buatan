@@ -1,5 +1,6 @@
 """Unified cross-paradigm comparison, paired statistical tests, and publication plots."""
 
+import json
 from pathlib import Path
 
 import matplotlib
@@ -11,7 +12,14 @@ import pandas as pd
 import seaborn as sns
 from scipy import stats
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import precision_recall_curve, roc_curve
+from sklearn.metrics import (
+    average_precision_score,
+    confusion_matrix,
+    f1_score,
+    precision_recall_curve,
+    roc_auc_score,
+    roc_curve,
+)
 from sklearn.naive_bayes import CategoricalNB
 
 from .config import (
@@ -63,6 +71,28 @@ STAT_METRICS: tuple[tuple[str, str], ...] = (
     ("ece", "default_0.50"),
 )
 
+# Exact 14 primary hypotheses reported in Paper Table III.
+PRIMARY_TABLE3_HYPOTHESES: frozenset[tuple[str, str, str]] = frozenset(
+    {
+        ("BayesianNetwork", "CategoricalNB", "macro_f1"),
+        ("BayesianNetwork", "CategoricalNB", "pr_auc"),
+        ("BayesianNetwork", "CategoricalNB", "brier_score"),
+        ("BayesianNetwork", "CategoricalNB", "ece"),
+        ("MLP + Temp. Scaling", "LogisticRegression", "macro_f1"),
+        ("MLP + Temp. Scaling", "LogisticRegression", "pr_auc"),
+        ("MLP + Temp. Scaling", "LogisticRegression", "roc_auc"),
+        ("MLP + Temp. Scaling", "LogisticRegression", "ece"),
+        ("MLP + Temp. Scaling", "BayesianNetwork", "macro_f1"),
+        ("MLP + Temp. Scaling", "BayesianNetwork", "pr_auc"),
+        ("MLP + Temp. Scaling", "BayesianNetwork", "roc_auc"),
+        ("MLP + Temp. Scaling", "BayesianNetwork", "ece"),
+        ("MLP + Temp. Scaling", "MLP (PyTorch)", "ece"),
+        ("MLP (pos_weight) + Temp. Scaling", "MLP (pos_weight)", "ece"),
+    }
+)
+
+DEFAULT_ECE_TOST_MARGIN: float = 0.005
+
 PALETTE: dict[str, str] = {
     "CategoricalNB": "#56B4E9",
     "GaussianNB": "#999999",
@@ -76,12 +106,54 @@ PALETTE: dict[str, str] = {
 }
 
 
+def holm_bonferroni(pvalues: np.ndarray) -> np.ndarray:
+    """Compute step-down Holm-Bonferroni adjusted p-values."""
+    p = np.asarray(pvalues, dtype=np.float64)
+    m = len(p)
+    if m == 0:
+        return np.array([], dtype=np.float64)
+    order = np.argsort(p)
+    adjusted = np.empty(m, dtype=np.float64)
+    running_max = 0.0
+    for rank, idx in enumerate(order):
+        val = min(1.0, (m - rank) * float(p[idx]))
+        running_max = max(running_max, val)
+        adjusted[idx] = running_max
+    return adjusted
+
+
+def tost_equivalence_paired(diff: np.ndarray, margin: float) -> tuple[float, float, float]:
+    """Two one-sided paired t-tests (TOST) for equivalence within [-margin, +margin].
+
+    Returns ``(p_tost, ci90_low, ci90_high)``.
+    """
+    d = np.asarray(diff, dtype=np.float64)
+    n = len(d)
+    if n < 2 or margin <= 0.0:
+        return np.nan, np.nan, np.nan
+    mean_d = float(d.mean())
+    std_d = float(d.std(ddof=1))
+    se = std_d / np.sqrt(n)
+    df = n - 1
+    if se == 0.0:
+        p_tost = 0.0 if abs(mean_d) < margin else 1.0
+        return float(p_tost), mean_d, mean_d
+    t_low = (mean_d - (-margin)) / se
+    t_high = (margin - mean_d) / se
+    p_low = float(1.0 - stats.t.cdf(t_low, df=df))
+    p_high = float(1.0 - stats.t.cdf(t_high, df=df))
+    p_tost = max(p_low, p_high)
+    t_crit90 = float(stats.t.ppf(0.95, df=df))
+    return float(p_tost), mean_d - t_crit90 * se, mean_d + t_crit90 * se
+
+
 def paired_statistical_comparison(
     df_all: pd.DataFrame,
     comparisons: tuple[tuple[str, str], ...] = STAT_COMPARISONS,
     metrics: tuple[tuple[str, str], ...] = STAT_METRICS,
+    ece_tost_margin: float = DEFAULT_ECE_TOST_MARGIN,
 ) -> pd.DataFrame:
-    """Compute paired t-test, Wilcoxon signed-rank, Δ, and Cohen's d_z across seeds."""
+    """Compute paired t-test, Wilcoxon, 95% CI, Holm-Bonferroni, TOST, and Cohen's d_z."""
     rows: list[dict[str, object]] = []
     for model_a, model_b in comparisons:
         for metric, mode in metrics:
@@ -99,8 +171,13 @@ def paired_statistical_comparison(
             a = sub_a[metric].to_numpy(dtype=np.float64)
             b = sub_b[metric].to_numpy(dtype=np.float64)
             diff = a - b
+            n = len(a)
             mean_diff = float(diff.mean())
-            std_diff = float(diff.std(ddof=1)) if len(diff) > 1 else 0.0
+            std_diff = float(diff.std(ddof=1)) if n > 1 else 0.0
+            se = std_diff / np.sqrt(n) if n > 1 else 0.0
+            t_crit95 = float(stats.t.ppf(0.975, df=n - 1)) if n > 1 else 0.0
+            ci95_low = mean_diff - t_crit95 * se
+            ci95_high = mean_diff + t_crit95 * se
 
             if np.allclose(diff, 0.0):
                 t_stat, t_p = 0.0, 1.0
@@ -122,26 +199,290 @@ def paired_statistical_comparison(
                 except ValueError:
                     w_stat, w_p = np.nan, np.nan
 
+            if metric == "ece":
+                tost_margin: float = float(ece_tost_margin)
+                tost_p, ci90_low, ci90_high = tost_equivalence_paired(diff, margin=tost_margin)
+            else:
+                tost_margin, tost_p, ci90_low, ci90_high = np.nan, np.nan, np.nan, np.nan
+
+            is_primary = (model_a, model_b, metric) in PRIMARY_TABLE3_HYPOTHESES
+
             rows.append(
                 {
                     "model_a": model_a,
                     "model_b": model_b,
                     "metric": metric,
                     "threshold_mode": mode,
-                    "n_seeds": int(len(a)),
+                    "n_seeds": int(n),
                     "mean_a": float(a.mean()),
                     "mean_b": float(b.mean()),
                     "delta_a_minus_b": mean_diff,
                     "std_diff": std_diff,
+                    "ci95_low": float(ci95_low),
+                    "ci95_high": float(ci95_high),
                     "cohens_dz": cohens_dz,
                     "t_stat": t_stat,
                     "t_pvalue": t_p,
                     "wilcoxon_stat": w_stat,
                     "wilcoxon_pvalue": w_p,
                     "sig_p05": bool(t_p < 0.05),
+                    "is_primary_table3": bool(is_primary),
+                    "p_holm_14": np.nan,
+                    "sig_holm_14": False,
+                    "p_holm_36": np.nan,
+                    "sig_holm_36": False,
+                    "tost_margin": tost_margin,
+                    "tost_pvalue": tost_p,
+                    "ci90_low": ci90_low,
+                    "ci90_high": ci90_high,
                 }
             )
 
+    out = pd.DataFrame(rows)
+    if len(out) > 0:
+        p36 = holm_bonferroni(out["t_pvalue"].to_numpy(dtype=np.float64))
+        out["p_holm_36"] = p36
+        out["sig_holm_36"] = p36 < 0.05
+
+        mask14 = out["is_primary_table3"].to_numpy(dtype=bool)
+        if mask14.any():
+            p14 = holm_bonferroni(out.loc[mask14, "t_pvalue"].to_numpy(dtype=np.float64))
+            out.loc[mask14, "p_holm_14"] = p14
+            out.loc[mask14, "sig_holm_14"] = p14 < 0.05
+
+    return out
+
+
+def _fast_ece(y: np.ndarray, p: np.ndarray, n_bins: int = ECE_N_BINS) -> float:
+    bin_ids = np.minimum((p * n_bins).astype(np.int64), n_bins - 1)
+    counts = np.bincount(bin_ids, minlength=n_bins).astype(np.float64)
+    sum_y = np.bincount(bin_ids, weights=y, minlength=n_bins)
+    sum_p = np.bincount(bin_ids, weights=p, minlength=n_bins)
+    return float(np.sum(np.abs(sum_y - sum_p)) / len(y))
+
+
+def _fast_ap_roc_brier_ece(y: np.ndarray, p: np.ndarray) -> tuple[float, float, float, float]:
+    """Compute (AP, ROC-AUC, Brier, ECE) quickly for paired bootstrap replicates."""
+    y_f = y.astype(np.float64, copy=False)
+    n = float(len(y))
+    n_pos = float(y_f.sum())
+    n_neg = n - n_pos
+
+    order = np.argsort(-p, kind="mergesort")
+    y_sorted = y_f[order]
+    p_sorted = p[order]
+    tp = np.cumsum(y_sorted)
+
+    # Identify end of each distinct score group to handle ties identically to sklearn.
+    distinct = np.r_[np.where(p_sorted[1:] != p_sorted[:-1])[0], len(p_sorted) - 1]
+    tp_d = tp[distinct]
+    ranks_d = (distinct + 1).astype(np.float64)
+    fp_d = ranks_d - tp_d
+
+    # Average Precision (stepwise sum of delta_recall * precision)
+    tp_prev = np.r_[0.0, tp_d[:-1]]
+    ap = float(np.sum((tp_d - tp_prev) / n_pos * (tp_d / ranks_d))) if n_pos > 0 else 0.0
+
+    # ROC-AUC via trapezoidal rule over distinct thresholds
+    tpr = np.r_[0.0, tp_d / n_pos] if n_pos > 0 else np.zeros(len(tp_d) + 1)
+    fpr = np.r_[0.0, fp_d / n_neg] if n_neg > 0 else np.zeros(len(fp_d) + 1)
+    roc = float(np.trapezoid(tpr, fpr))
+
+    brier = float(np.mean((p - y_f) ** 2))
+    ece = _fast_ece(y_f, p, n_bins=ECE_N_BINS)
+    return ap, roc, brier, ece
+
+
+def paired_bootstrap_seed42(
+    y_test: np.ndarray,
+    probs_map: dict[str, np.ndarray],
+    n_resamples: int = 2000,
+    seed: int = 42,
+) -> pd.DataFrame:
+    """Paired nonparametric bootstrap on the independent seed-42 test set (38,052 rows)."""
+    pairs = (
+        ("BayesianNetwork", "CategoricalNB"),
+        ("MLP + Temp. Scaling", "LogisticRegression"),
+        ("MLP + Temp. Scaling", "BayesianNetwork"),
+        ("MLP (pos_weight) + Temp. Scaling", "MLP (pos_weight)"),
+    )
+    metric_names = ("pr_auc", "roc_auc", "brier_score", "ece")
+    needed_models = sorted({m for pair in pairs for m in pair})
+
+    y = np.asarray(y_test, dtype=np.int64)
+    p_clipped = {m: np.clip(np.asarray(probs_map[m], dtype=np.float64), 0.0, 1.0) for m in needed_models}
+
+    # Verify fast implementation matches sklearn / reference on full seed-42 test set
+    obs: dict[str, dict[str, float]] = {}
+    for m in needed_models:
+        ap_f, roc_f, brier_f, ece_f = _fast_ap_roc_brier_ece(y, p_clipped[m])
+        assert np.isclose(ap_f, average_precision_score(y, p_clipped[m]), atol=1e-10)
+        assert np.isclose(roc_f, roc_auc_score(y, p_clipped[m]), atol=1e-10)
+        ece_ref, _ = expected_calibration_error(y, p_clipped[m], n_bins=ECE_N_BINS)
+        assert np.isclose(ece_f, ece_ref, atol=1e-10)
+        obs[m] = {"pr_auc": ap_f, "roc_auc": roc_f, "brier_score": brier_f, "ece": ece_f}
+
+    rng = np.random.default_rng(seed)
+    n = len(y)
+    boot_vals: dict[str, dict[str, np.ndarray]] = {
+        m: {k: np.empty(n_resamples, dtype=np.float64) for k in metric_names}
+        for m in needed_models
+    }
+
+    for b in range(n_resamples):
+        idx = rng.integers(0, n, size=n)
+        yb = y[idx]
+        for m in needed_models:
+            ap_b, roc_b, brier_b, ece_b = _fast_ap_roc_brier_ece(yb, p_clipped[m][idx])
+            boot_vals[m]["pr_auc"][b] = ap_b
+            boot_vals[m]["roc_auc"][b] = roc_b
+            boot_vals[m]["brier_score"][b] = brier_b
+            boot_vals[m]["ece"][b] = ece_b
+
+    rows: list[dict[str, object]] = []
+    for model_a, model_b in pairs:
+        for metric in metric_names:
+            obs_d = obs[model_a][metric] - obs[model_b][metric]
+            boot_d = boot_vals[model_a][metric] - boot_vals[model_b][metric]
+            lo, hi = np.quantile(boot_d, [0.025, 0.975])
+            # Two-sided centered bootstrap p-value with +1 Monte Carlo correction.
+            p_boot = float((1.0 + np.sum(np.abs(boot_d - obs_d) >= abs(obs_d))) / (n_resamples + 1.0))
+            rows.append(
+                {
+                    "model_a": model_a,
+                    "model_b": model_b,
+                    "metric": metric,
+                    "n_test": int(n),
+                    "n_resamples": int(n_resamples),
+                    "obs_a": float(obs[model_a][metric]),
+                    "obs_b": float(obs[model_b][metric]),
+                    "delta_a_minus_b": float(obs_d),
+                    "ci95_low": float(lo),
+                    "ci95_high": float(hi),
+                    "p_boot": p_boot,
+                    "p_boot_holm": np.nan,
+                    "sig_boot_holm": False,
+                }
+            )
+
+    df_boot = pd.DataFrame(rows)
+    p_adj = holm_bonferroni(df_boot["p_boot"].to_numpy(dtype=np.float64))
+    df_boot["p_boot_holm"] = p_adj
+    df_boot["sig_boot_holm"] = p_adj < 0.05
+    return df_boot
+
+
+def evaluate_screening_thresholds(
+    y_test: np.ndarray,
+    probs_map: dict[str, np.ndarray],
+    tuned_thresholds: dict[str, float],
+    fixed_thresholds: tuple[float, ...] = (0.10, 0.15, 0.20, 0.50),
+) -> pd.DataFrame:
+    """Evaluate sensitivity, specificity, PPV, NPV, FN, and Macro-F1 across thresholds."""
+    y = np.asarray(y_test, dtype=np.int64)
+    models = ("CategoricalNB", "LogisticRegression", "BayesianNetwork", "MLP + Temp. Scaling")
+    rows: list[dict[str, object]] = []
+
+    for model in models:
+        p = np.clip(np.asarray(probs_map[model], dtype=np.float64), 0.0, 1.0)
+        specs: list[tuple[str, float]] = [(f"{t:.2f}", float(t)) for t in fixed_thresholds]
+        if model in tuned_thresholds:
+            specs.insert(3, ("tau_val_tuned", float(tuned_thresholds[model])))
+        for label, thr in specs:
+            pred = (p >= thr).astype(np.int64)
+            tn, fp, fn, tp = confusion_matrix(y, pred, labels=[0, 1]).ravel()
+            sens = float(tp / (tp + fn)) if (tp + fn) > 0 else 0.0
+            spec = float(tn / (tn + fp)) if (tn + fp) > 0 else 0.0
+            ppv = float(tp / (tp + fp)) if (tp + fp) > 0 else 0.0
+            npv = float(tn / (tn + fn)) if (tn + fn) > 0 else 0.0
+            fn_rate = float(fn / (tp + fn) * 100.0) if (tp + fn) > 0 else 0.0
+            macro_f1 = float(f1_score(y, pred, average="macro", zero_division=0))
+            rows.append(
+                {
+                    "model": model,
+                    "threshold_label": label,
+                    "threshold": float(thr),
+                    "sensitivity": sens,
+                    "specificity": spec,
+                    "ppv": ppv,
+                    "npv": npv,
+                    "fn_count": int(fn),
+                    "fn_rate_pct": fn_rate,
+                    "fp_count": int(fp),
+                    "tp_count": int(tp),
+                    "tn_count": int(tn),
+                    "macro_f1": macro_f1,
+                }
+            )
+
+    return pd.DataFrame(rows)
+
+
+def benchmark_preprocessing_and_inference(
+    csv_path: Path,
+    summary_df: pd.DataFrame,
+    baseline_dir: Path = BASELINE_OUTPUT_DIR,
+    bn_dir: Path = BN_OUTPUT_DIR,
+    mlp_dir: Path = MLP_OUTPUT_DIR,
+    seed: int = SEEDS[0],
+    n_repeats: int = 5,
+) -> pd.DataFrame:
+    """Measure CPU preprocessing transform cost and tag inference device per model."""
+    import time
+
+    X, y_binary, _ = load_dataset(csv_path)
+    y_all = y_binary.to_numpy(dtype=np.int64)
+    tr_idx, _, te_idx = make_stratified_splits(
+        X, y_all, seed=seed, train_ratio=TRAIN_RATIO, val_ratio=VAL_RATIO, test_ratio=TEST_RATIO
+    )
+    X_tr, X_te = X.iloc[tr_idx], X.iloc[te_idx]
+    X_tr_np = X_tr.to_numpy(dtype=float)
+    X_te_np = X_te.to_numpy(dtype=float)
+
+    disc = ClinicalDiscretizer().fit(X_tr)
+    scaler = build_continuous_scaler().fit(X_tr_np)
+
+    disc_times = []
+    scale_times = []
+    for _ in range(n_repeats):
+        t0 = time.perf_counter()
+        _ = disc.transform(X_te)
+        disc_times.append(time.perf_counter() - t0)
+
+        t1 = time.perf_counter()
+        _ = scaler.transform(X_te_np)
+        scale_times.append(time.perf_counter() - t1)
+
+    disc_med = float(np.median(disc_times))
+    scale_med = float(np.median(scale_times))
+
+    mlp_device = "cuda"
+    mlp_meta = mlp_dir / "experiment_metadata.json"
+    if mlp_meta.exists():
+        meta = json.loads(mlp_meta.read_text(encoding="utf-8"))
+        mlp_device = str(meta.get("device", "cuda"))
+
+    def_sum = summary_df[summary_df["threshold_mode"] == "default_0.50"].set_index("model")
+    rows: list[dict[str, object]] = []
+    for model in CANONICAL_MODEL_ORDER:
+        if model not in def_sum.index:
+            continue
+        is_disc = model in ("CategoricalNB", "BayesianNetwork")
+        is_mlp = model.startswith("MLP")
+        preproc_name = "ClinicalDiscretizer" if is_disc else "StandardScaler"
+        preproc_sec = disc_med if is_disc else scale_med
+        infer_sec = float(def_sum.loc[model, "infer_time_sec_mean"])
+        rows.append(
+            {
+                "model": model,
+                "inference_device": f"GPU ({mlp_device})" if is_mlp else "CPU",
+                "preprocessor": preproc_name,
+                "preproc_test_median_sec": preproc_sec,
+                "infer_test_mean_sec": infer_sec,
+                "total_e2e_test_sec": preproc_sec + infer_sec,
+                "n_test_rows": int(len(X_te)),
+            }
+        )
     return pd.DataFrame(rows)
 
 
@@ -509,5 +850,28 @@ def run_comparison(
     plot_main_reliability_calibration(y_base, probs_map, summary_df, figures_dir / "main_reliability_calibration.png")
     plot_main_metrics_tradeoff(summary_df, figures_dir / "main_metrics_tradeoff.png")
     plot_main_fn_error_profiles(fn_all, figures_dir / "main_fn_error_profiles.png")
+
+    # Peer-review revisions: paired bootstrap on independent seed-42 test set,
+    # alternative screening thresholds, and CPU/GPU preprocessing timing audit.
+    boot_df = paired_bootstrap_seed42(y_base, probs_map, n_resamples=2000, seed=SEEDS[0])
+    boot_df.to_csv(out_dir / "bootstrap_seed42.csv", index=False)
+
+    tuned_seed42 = (
+        df_all[(df_all["seed"] == SEEDS[0]) & (df_all["threshold_mode"] == "val_tuned_f1")]
+        .set_index("model")["threshold"]
+        .to_dict()
+    )
+    thr_df = evaluate_screening_thresholds(y_base, probs_map, tuned_thresholds=tuned_seed42)
+    thr_df.to_csv(out_dir / "screening_thresholds_seed42.csv", index=False)
+
+    timing_df = benchmark_preprocessing_and_inference(
+        csv_path=csv_path,
+        summary_df=summary_df,
+        baseline_dir=baseline_dir,
+        bn_dir=bn_dir,
+        mlp_dir=mlp_dir,
+        seed=SEEDS[0],
+    )
+    timing_df.to_csv(out_dir / "preprocessing_timing_seed42.csv", index=False)
 
     return summary_df, stats_df, fn_all

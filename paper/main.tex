@@ -16,14 +16,14 @@
 \renewcommand{\refname}{Referensi}
 \renewcommand{\labelenumi}{\theenumi)\hspace{0.3em}}
 
-\renewcommand{\baselinestretch}{0.945}
-\setlength{\textfloatsep}{5pt plus 1.5pt minus 1.5pt}
-\setlength{\floatsep}{4pt plus 1.5pt minus 1.5pt}
-\setlength{\intextsep}{4pt plus 1.5pt minus 1.5pt}
-\setlength{\abovecaptionskip}{2.5pt}
+\renewcommand{\baselinestretch}{0.895}
+\setlength{\textfloatsep}{3.5pt plus 1pt minus 1pt}
+\setlength{\floatsep}{3pt plus 1pt minus 1pt}
+\setlength{\intextsep}{3pt plus 1pt minus 1pt}
+\setlength{\abovecaptionskip}{2pt}
 \setlength{\belowcaptionskip}{1pt}
-\setlength{\abovedisplayskip}{3.5pt plus 1pt minus 1pt}
-\setlength{\belowdisplayskip}{3.5pt plus 1pt minus 1pt}
+\setlength{\abovedisplayskip}{3pt plus 1pt minus 1pt}
+\setlength{\belowdisplayskip}{3pt plus 1pt minus 1pt}
 \renewcommand{\topfraction}{0.9}
 \renewcommand{\dbltopfraction}{0.9}
 \renewcommand{\textfraction}{0.07}
@@ -53,7 +53,7 @@ l200240187@student.ums.ac.id}
 \maketitle
 
 \begin{abstract}
-Early population-level screening for diabetes risk from survey data provides a low-cost preventive tool when laboratory tests are unavailable, yet remains difficult under class imbalance and calibration demands. This study compares a Bayesian Network (Hill-Climb search, Bayesian Information Criterion, maximum in-degree 3, BDeu estimation) and a PyTorch Multi-Layer Perceptron (MLP) with post-hoc Temperature Scaling against Naive Bayes and Logistic Regression baselines. Experiments use the 2015 CDC Behavioral Risk Factor Surveillance System dataset from Kaggle (253,680 records, 21 features), formulated as binary screening (15.76\% prediabetes or diabetes) across five random seeds with locked 70\%/15\%/15\% stratified splits and train-only preprocessing. The unweighted MLP with Temperature Scaling achieves the strongest discrimination (PR-AUC 0.4588 $\pm$ 0.0037, ROC-AUC 0.8263 $\pm$ 0.0019, Macro-F1 0.6884 $\pm$ 0.0021 at validation-tuned thresholds) and lowest calibration error (Brier 0.1058 $\pm$ 0.0004, ECE 0.0049 $\pm$ 0.0011), significantly outperforming Logistic Regression (PR-AUC 0.4322, ECE 0.0143; $p < 0.002$). The Bayesian Network substantially improves over Categorical Naive Bayes, reducing ECE 20.4-fold (0.1208 to 0.0059 $\pm$ 0.0011, $p < 10^{-7}$) and reaching calibration statistically indistinguishable from the calibrated MLP ($p = 0.296$) using only an eight-feature Markov Blanket consistent across all seeds, while remaining fastest at inference. Conversely, class-weighted training (pos\_weight = 5.35) induces severe prior-shift miscalibration (ECE 0.2331) that single-scalar Temperature Scaling fails to correct (ECE 0.2381). Across all paradigms, roughly 46\% of at-risk cases are missed among respondents with milder symptoms, reflecting the partially observable nature of survey-only screening.
+Cross-sectional population screening for prediabetes or diabetes status from survey data offers a low-cost preventive tool when laboratory tests are unavailable, yet faces class imbalance and calibration demands. This study compares a Bayesian Network (Hill-Climb search, BIC, max in-degree 3, BDeu estimation) and a PyTorch Multi-Layer Perceptron (MLP) with post-hoc Temperature Scaling against Naive Bayes and Logistic Regression baselines on the 2015 CDC BRFSS dataset from Kaggle (253,680 records, 21 features; 15.76\% positive). Across five random seeds with train-only preprocessing and locked 70\%/15\%/15\% stratified splits, the unweighted MLP with Temperature Scaling achieves the highest discrimination (Average Precision/AP 0.4588 $\pm$ 0.0037, ROC-AUC 0.8263 $\pm$ 0.0019, Macro-F1 0.6884 $\pm$ 0.0021 at validation-tuned thresholds) and lowest calibration error (Brier 0.1058 $\pm$ 0.0004, ECE 0.0049 $\pm$ 0.0011), outperforming Logistic Regression (AP 0.4322, ECE 0.0143; Holm-adjusted $p < 0.013$). The Bayesian Network reduces ECE 20.4-fold versus Categorical Naive Bayes (0.1208 to 0.0059 $\pm$ 0.0011, Holm $p < 10^{-6}$) and achieves calibration equivalent to the calibrated MLP within $\pm$0.005 ECE (TOST $p = 0.0054$) using a stable eight-feature Markov Blanket. Sensitivity experiments enforcing zero 21-feature profile overlap (group-by-profile split) and deduplication confirm these rankings and calibration trends. Conversely, class-weighted training (pos\_weight = 5.35) causes severe prior-shift miscalibration (ECE 0.2331) worsened by single-scalar Temperature Scaling (ECE 0.2381). While Macro-F1-tuned thresholds miss roughly 46\% of positive cases among milder-symptom respondents, lower screening thresholds reduce missed cases to 11--19\% at lower specificity and PPV.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -62,22 +62,23 @@ Bayesian networks, diabetes risk prediction, imbalanced classification, multi-la
 
 \section{Pendahuluan}
 
-Skrining dini risiko diabetes pada tingkat populasi menggunakan data survei perilaku dan demografi menawarkan alternatif preventif berbiaya rendah ketika pemeriksaan laboratorium seperti glukosa darah puasa atau HbA1c belum tersedia~\cite{raghupathi2017,xie2019}. Namun, penerapan kecerdasan buatan pada data survei kesehatan menghadirkan tiga tantangan sekaligus: ketidakseimbangan kelas yang nyata (proporsi berisiko jauh lebih kecil dibanding populasi sehat), tuntutan kalibrasi probabilitas agar skor risiko mencerminkan peluang kejadian aktual, serta kebutuhan interpretabilitas agar tenaga kesehatan maupun perancang kebijakan memahami dasar prediksi model.
+{\sloppy
+Skrining awal status prediabetes/diabetes pada tingkat populasi menggunakan data survei potong-lintang menawarkan alternatif preventif berbiaya rendah ketika pemeriksaan laboratorium seperti glukosa darah puasa atau HbA1c belum tersedia~\cite{raghupathi2017,xie2019}. Namun, penerapan kecerdasan buatan pada data survei kesehatan menghadirkan tiga tantangan sekaligus: ketidakseimbangan kelas yang nyata (proporsi kasus positif jauh lebih kecil dibanding populasi sehat), tuntutan kalibrasi probabilitas agar skor mencerminkan peluang status aktual, serta kebutuhan interpretabilitas agar tenaga kesehatan maupun perancang kebijakan memahami dasar prediksi model. Target survei ini bersifat potong-lintang (\textit{cross-sectional}), bukan prediksi kejadian diabetes prospektif di masa depan.\par}
 
 Di ranah pemodelan tabular, terdapat tarik-menarik klasik antara dua paradigma utama. Di satu sisi, jaringan saraf tiruan (\textit{deep learning}) seperti \textit{Multi-Layer Perceptron} (MLP) mampu mempelajari interaksi fitur non-linear yang kaya, tetapi kerap dianggap sebagai kotak hitam (\textit{black-box}) dan dilaporkan rentan mengalami \textit{overconfidence} pada estimasi probabilitasnya~\cite{guo2017}. Di sisi lain, \textit{Bayesian Network} (BN) merepresentasikan distribusi probabilitas bersama secara terfaktorisasi dalam bentuk \textit{Directed Acyclic Graph} (DAG) sehingga relasi ketergantungan bersyarat antar variabel dapat diperiksa secara eksplisit~\cite{friedman1997,heckerman1995}.
 
 Untuk menguji \textit{trade-off} kedua paradigma tersebut secara adil pada protokol yang seragam, penelitian lintas rumpun ini (\textit{penalaran probabilistik} $\times$ \textit{deep learning}) merumuskan tiga pertanyaan penelitian terukur:
 \begin{enumerate}
-  \item \textbf{RQ1 (Diskriminasi):} Bagaimana perbandingan performa klasifikasi (\textit{Macro-F1}, \textit{PR-AUC}, \textit{ROC-AUC}, dan \textit{Recall} kelas positif) antara Bayesian Network dan MLP PyTorch terhadap \textit{baseline} Naive Bayes dan Logistic Regression pada data risiko diabetes tidak seimbang?
+  \item \textbf{RQ1 (Diskriminasi):} Bagaimana perbandingan performa klasifikasi (\textit{Macro-F1}, \textit{Average Precision}/AP, \textit{ROC-AUC}, dan \textit{Recall} kelas positif) antara Bayesian Network dan MLP PyTorch terhadap \textit{baseline} Naive Bayes dan Logistic Regression pada data status diabetes tidak seimbang?
   \item \textbf{RQ2 (Kalibrasi):} Bagaimana kualitas kalibrasi probabilitas (\textit{Brier Score} dan \textit{Expected Calibration Error} / ECE) kedua metode, serta sejauh mana \textit{Temperature Scaling} satu skalar memperbaiki kalibrasi MLP—termasuk ketika pelatihan memakai pembobotan kelas (\texttt{pos\_weight})?
   \item \textbf{RQ3 (Interpretabilitas dan Kesalahan):} Bagaimana \textit{trade-off} interpretabilitas struktur DAG serta \textit{Markov Blanket} pada BN dibandingkan sifat \textit{black-box} MLP, dan pada profil pasien seperti apa kedua model paling sering mengalami \textit{false negative}?
 \end{enumerate}
 
-Kontribusi utama penelitian ini dirangkum dalam tiga butir: (1) perbandingan eksperimental lintas paradigma yang bebas kebocoran data pada 253.680 sampel CDC BRFSS 2015 selama lima \textit{random seed}, dilengkapi uji statistik berpasangan; (2) pembuktian empiris bahwa BN mampu memangkas ECE hingga 20,4 kali lipat dibanding \textit{Categorical Naive Bayes} hanya dengan delapan fitur stabil di dalam \textit{Markov Blanket}, setara secara statistik dengan MLP terkalibrasi; serta (3) analisis kritis yang memperlihatkan bahwa \textit{Temperature Scaling} satu skalar gagal mengoreksi \textit{prior shift} akibat pembobotan kelas \texttt{pos\_weight}, di samping pemetaan profil kegagalan \textit{false negative} lintas model.
+Kontribusi utama penelitian ini dirangkum dalam tiga butir: (1) perbandingan eksperimental lintas paradigma dengan pra-pemrosesan bebas kebocoran (\textit{train-only fitting}) pada 253.680 sampel CDC BRFSS 2015 selama lima \textit{random seed}, dilengkapi koreksi multi-uji Holm-Bonferroni, uji ekuivalensi TOST, \textit{paired bootstrap}, dan uji sensitivitas profil identik; (2) pembuktian empiris bahwa BN mampu memangkas ECE hingga 20,4 kali lipat dibanding \textit{Categorical Naive Bayes} hanya dengan delapan fitur stabil di dalam \textit{Markov Blanket}, dan ekuivalen dalam margin $\pm 0{,}005$ ECE terhadap MLP terkalibrasi; serta (3) analisis kritis kegagalan \textit{Temperature Scaling} satu skalar terhadap \textit{prior shift} akibat \texttt{pos\_weight}, di samping pemetaan profil kegagalan \textit{false negative} dan \textit{trade-off} ambang skrining alternatif.
 
 Sesuai kerangka agen cerdas Russell dan Norvig~\cite{russell2020}, sistem skrining ini diformulasikan dengan spesifikasi \textbf{PEAS} sebagai berikut:
 \begin{itemize}
-  \item \textbf{Performance Measure (P):} \textit{Macro-F1}, \textit{PR-AUC}, \textit{ROC-AUC}, \textit{Recall} kelas berisiko, \textit{Brier Score}, ECE (15 bin), dan waktu inferensi.
+  \item \textbf{Performance Measure (P):} \textit{Macro-F1}, AP (\textit{PR-AUC}), \textit{ROC-AUC}, \textit{Recall} kelas positif, \textit{Brier Score}, ECE (15 bin), dan waktu inferensi.
   \item \textbf{Environment (E):} Data survei kesehatan populasi CDC BRFSS 2015 yang tidak seimbang (15,76\% berisiko vs. 84,24\% negatif). Sifat lingkungannya adalah \textit{partially observable} (tanpa kadar glukosa/HbA1c), \textit{stochastic} (gejala identik dapat memiliki status berbeda), \textit{episodic} (tiap pasien independen), \textit{static} (data tetap saat inferensi), dan \textit{discrete} (keputusan biner serta mayoritas fitur kategorikal/ordinal).
   \item \textbf{Actuators (A):} Estimasi probabilitas risiko $P(Y=1 \mid \mathbf{x})$ dan penetapan keputusan skrining biner (berisiko atau tidak berisiko).
   \item \textbf{Sensors (S):} Vektor 21 indikator klinis, perilaku hidup, dan demografi pasien.
@@ -95,7 +96,7 @@ Naive Bayes mengasumsikan independensi bersyarat antar seluruh fitur terhadap ke
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.72\textwidth]{figures/eda_feature_risk_rates.png}
+  \includegraphics[width=0.60\textwidth]{figures/eda_feature_risk_rates.png}
   \caption{Prevalensi risiko diabetes (\texttt{Diabetes\_binary} $= 1$) berdasarkan (A) indikator biner utama, (B) kategori BMI menurut ambang WHO, dan (C) persepsi kesehatan umum (\texttt{GenHlth}). Garis putus-putus menandai prior populasi 15,76\%.}
   \label{fig:eda_risk}
 \end{figure*}
@@ -109,11 +110,11 @@ Pada aplikasi skrining medis, kualitas ranking saja tidak memadai; probabilitas 
 
 \subsection{Dataset, Formulasi Biner, dan Aspek Etis}
 {\sloppy
-Penelitian menggunakan \textit{Diabetes Health Indicators Dataset}~\cite{teboul2021} dari Kaggle (berkas {\footnotesize\texttt{diabetes\_012\_health\_indicators\_\allowbreak BRFSS2015.csv}}), bersumber dari survei telepon anonim CDC BRFSS 2015 dengan lisensi \textbf{CC0: Public Domain}. Karena data telah dianonimkan secara resmi oleh penyedia tanpa informasi identitas pribadi, penggunaannya memenuhi prinsip etika akademik; meski demikian, keluaran model tetap dibingkai hanya sebagai dukungan skrining awal, bukan diagnosis klinis.\par}
+Penelitian menggunakan \textit{Diabetes Health Indicators Dataset}~\cite{teboul2021} dari Kaggle (berkas {\footnotesize\texttt{diabetes\_012\_health\_indicators\_\allowbreak BRFSS2015.csv}}, SHA-256: {\footnotesize\texttt{a971809d\allowbreak ...f9861}}), bersumber dari survei telepon potong-lintang anonim CDC BRFSS 2015 dengan lisensi \textbf{CC0: Public Domain}. Karena data telah dianonimkan secara resmi oleh penyedia tanpa informasi identitas pribadi, penggunaannya memenuhi prinsip etika akademik; keluaran model dibingkai ketat sebagai alat skrining awal status survei, bukan diagnosis klinis maupun prediksi prospektif.\par}
 
 Dataset memuat \textbf{253.680 sampel}, \textbf{21 fitur} (14 biner, 4 ordinal, dan 3 numerik/cacah: \texttt{BMI}, \texttt{MentHlth}, \texttt{PhysHlth}), serta \textbf{0 nilai hilang}. Distribusi kelas asli \texttt{Diabetes\_012} adalah kelas \texttt{0} (tidak diabetes) sebanyak 213.703 (84,24\%), kelas \texttt{1} (prediabetes) sebanyak 4.631 (1,83\%), dan kelas \texttt{2} (diabetes) sebanyak 35.346 (13,93\%). Sejalan dengan tujuan deteksi dini, target dirumuskan secara biner sebagai $Y = \mathbb{I}(\texttt{Diabetes\_012} > 0)$, menghasilkan \textbf{39.977 sampel berisiko (15,76\%)} dan \textbf{213.703 negatif (84,24\%)}.
 
-Pemeriksaan EDA menemukan \textbf{23.899 baris profil identik} (9,42\% data), terdiri atas 23.648 kasus kelas \texttt{0} dan 251 kasus kelas \texttt{1}. Karena mayoritas fitur berbentuk biner atau ordinal, responden berbeda yang sama-sama sehat wajar memiliki vektor fitur identik. Jika baris tersebut dihapus, prior kelas positif bergeser dari 15,76\% menjadi 17,29\% (229.781 baris unik). Oleh sebab itu, seluruh 253.680 sampel dipertahankan agar prior populasi asli terjaga untuk evaluasi kalibrasi, sambil mencatat keberadaan duplikat tersebut sebagai keterbatasan data.
+Pemeriksaan EDA menemukan \textbf{23.899 baris duplikat identik} 22-kolom (9,42\% data; 23.648 kelas \texttt{0}, 251 kelas \texttt{1}) dan \textbf{25.772 baris berprofil 21-fitur berulang}, termasuk \textbf{1.804 profil (6.057 baris)} dengan label biner bertentangan. Pada \textit{split} stratifikasi utama, rata-rata \textbf{12,88\% baris uji} (4,66\% positif; 14,42\% negatif) memiliki profil 21-fitur yang juga muncul di \textit{Train}. Karena menghapus baris duplikat menggeser prior positif dari 15,76\% menjadi 17,29\% (229.781 baris unik), eksperimen utama mempertahankan seluruh 253.680 sampel demi menjaga prior populasi; namun, untuk menguji risiko optimisme akibat tumpang tindih profil, kami juga menjalankan dua uji sensitivitas lima \textit{seed}: (i) \texttt{group\_by\_profile} (seluruh 253.680 baris dipisah berdasarkan vektor 21-fitur sehingga \textbf{0\% profil beririsan} lintas \textit{Train/Val/Test}), dan (ii) \texttt{deduplicated} (229.781 baris unik).
 
 {\sloppy
 Gambar~\ref{fig:eda_risk} merangkum prevalensi risiko diabetes berdasarkan faktor kesehatan utama. Hipertensi (\texttt{HighBP}) meningkatkan prevalensi dari 7,22\% menjadi 27,12\%, kolesterol tinggi (\texttt{HighChol}) dari 9,18\% menjadi 24,69\%, dan penyakit jantung (\texttt{HeartDisease\allowbreak orAttack}) dari 13,68\% menjadi 35,75\%. Kenaikan monoton juga tampak tajam pada kategori BMI WHO (6,30\% pada $<18{,}5$ hingga 32,99\% pada $\ge 35{,}0$) dan skala \texttt{GenHlth} (3,21\% pada skor 1 hingga 40,80\% pada skor 5). Secara korelasi Spearman terhadap target, lima fitur terkuat adalah \texttt{GenHlth} ($\rho = +0{,}2957$), \texttt{HighBP} ($+0{,}2703$), \texttt{BMI} ($+0{,}2351$), \texttt{DiffWalk} ($+0{,}2222$), dan \texttt{HighChol} ($+0{,}2103$).\par}
@@ -170,29 +171,29 @@ Empat varian \textit{baseline} diuji pada \textit{split} identik: (1) \texttt{Ca
 \label{tab:results}
 \centering
 \resizebox{\textwidth}{!}{%
-\setlength{\tabcolsep}{4.0pt}
+\setlength{\tabcolsep}{3.8pt}
 \begin{tabular}{lccccccc}
 \hline
-\textbf{Model} & \textbf{PR-AUC} $\uparrow$ & \textbf{ROC-AUC} $\uparrow$ & \textbf{Macro-F1 ($\tau^*$)} $\uparrow$ & \textbf{Recall+ ($\tau^*$)} $\uparrow$ & \textbf{Brier Score} $\downarrow$ & \textbf{ECE (15 bin)} $\downarrow$ & \textbf{Infer. (s)} $\downarrow$ \\
+\textbf{Model} & \textbf{AP (PR-AUC)} $\uparrow$ & \textbf{ROC-AUC} $\uparrow$ & \textbf{Macro-F1 ($\tau^*$)} $\uparrow$ & \textbf{Recall+ ($\tau^*$)} $\uparrow$ & \textbf{Brier Score} $\downarrow$ & \textbf{ECE (15 bin)} $\downarrow$ & \textbf{Infer. (s / prkt.)} $\downarrow$ \\
 \hline
-\texttt{CategoricalNB} & 0,4147 $\pm$ 0,0028 & 0,8071 $\pm$ 0,0014 & 0,6672 $\pm$ 0,0020 & 0,5375 $\pm$ 0,0242 & 0,1502 $\pm$ 0,0010 & 0,1208 $\pm$ 0,0015 & 0,0129 $\pm$ 0,0004 \\
-\texttt{GaussianNB} & 0,3668 $\pm$ 0,0027 & 0,7803 $\pm$ 0,0017 & 0,6447 $\pm$ 0,0026 & 0,5464 $\pm$ 0,0219 & 0,2001 $\pm$ 0,0007 & 0,1845 $\pm$ 0,0010 & 0,0042 $\pm$ 0,0004 \\
-\texttt{LogisticRegression} & 0,4322 $\pm$ 0,0013 & 0,8186 $\pm$ 0,0017 & 0,6807 $\pm$ 0,0014 & 0,5399 $\pm$ 0,0059 & 0,1084 $\pm$ 0,0003 & 0,0143 $\pm$ 0,0009 & 0,0030 $\pm$ 0,0013 \\
-\texttt{LogisticRegression (bal.)} & 0,4306 $\pm$ 0,0012 & 0,8191 $\pm$ 0,0017 & 0,6805 $\pm$ 0,0021 & \textbf{0,5538 $\pm$ 0,0232} & 0,1786 $\pm$ 0,0004 & 0,2383 $\pm$ 0,0009 & 0,0028 $\pm$ 0,0008 \\
-\texttt{BayesianNetwork} (HC+BIC) & 0,4334 $\pm$ 0,0127 & 0,8101 $\pm$ 0,0091 & 0,6764 $\pm$ 0,0065 & 0,5404 $\pm$ 0,0173 & 0,1088 $\pm$ 0,0016 & 0,0059 $\pm$ 0,0011 & \textbf{0,0021 $\pm$ 0,0002} \\
-\texttt{MLP (PyTorch)} & \textbf{0,4588 $\pm$ 0,0037} & \textbf{0,8263 $\pm$ 0,0019} & \textbf{0,6886 $\pm$ 0,0019} & 0,5378 $\pm$ 0,0168 & \textbf{0,1058 $\pm$ 0,0004} & 0,0053 $\pm$ 0,0013 & 0,0048 $\pm$ 0,0011 \\
-\texttt{MLP + Temp. Scaling} & \textbf{0,4588 $\pm$ 0,0037} & \textbf{0,8263 $\pm$ 0,0019} & 0,6884 $\pm$ 0,0021 & 0,5402 $\pm$ 0,0185 & \textbf{0,1058 $\pm$ 0,0004} & \textbf{0,0049 $\pm$ 0,0011} & 0,0048 $\pm$ 0,0011 \\
-\texttt{MLP (pos\_weight)} & 0,4575 $\pm$ 0,0045 & 0,8262 $\pm$ 0,0019 & 0,6877 $\pm$ 0,0011 & 0,5507 $\pm$ 0,0236 & 0,1780 $\pm$ 0,0012 & 0,2331 $\pm$ 0,0030 & 0,0045 $\pm$ 0,0007 \\
-\texttt{MLP (pos\_weight) + TS} & 0,4575 $\pm$ 0,0045 & 0,8262 $\pm$ 0,0019 & 0,6879 $\pm$ 0,0008 & 0,5465 $\pm$ 0,0232 & 0,1765 $\pm$ 0,0012 & 0,2381 $\pm$ 0,0033 & 0,0045 $\pm$ 0,0007 \\
+\texttt{CategoricalNB} & 0,4147 $\pm$ 0,0028 & 0,8071 $\pm$ 0,0014 & 0,6672 $\pm$ 0,0020 & 0,5375 $\pm$ 0,0242 & 0,1502 $\pm$ 0,0010 & 0,1208 $\pm$ 0,0015 & 0,0129 $\pm$ 0,0004 (CPU) \\
+\texttt{GaussianNB} & 0,3668 $\pm$ 0,0027 & 0,7803 $\pm$ 0,0017 & 0,6447 $\pm$ 0,0026 & 0,5464 $\pm$ 0,0219 & 0,2001 $\pm$ 0,0007 & 0,1845 $\pm$ 0,0010 & 0,0042 $\pm$ 0,0004 (CPU) \\
+\texttt{LogisticRegression} & 0,4322 $\pm$ 0,0013 & 0,8186 $\pm$ 0,0017 & 0,6807 $\pm$ 0,0014 & 0,5399 $\pm$ 0,0059 & 0,1084 $\pm$ 0,0003 & 0,0143 $\pm$ 0,0009 & 0,0030 $\pm$ 0,0013 (CPU) \\
+\texttt{LogisticRegression (bal.)} & 0,4306 $\pm$ 0,0012 & 0,8191 $\pm$ 0,0017 & 0,6805 $\pm$ 0,0021 & \textbf{0,5538 $\pm$ 0,0232} & 0,1786 $\pm$ 0,0004 & 0,2383 $\pm$ 0,0009 & 0,0028 $\pm$ 0,0008 (CPU) \\
+\texttt{BayesianNetwork} (HC+BIC) & 0,4334 $\pm$ 0,0127 & 0,8101 $\pm$ 0,0091 & 0,6764 $\pm$ 0,0065 & 0,5404 $\pm$ 0,0173 & 0,1088 $\pm$ 0,0016 & 0,0059 $\pm$ 0,0011 & \textbf{0,0021 $\pm$ 0,0002 (CPU)} \\
+\texttt{MLP (PyTorch)} & \textbf{0,4588 $\pm$ 0,0037} & \textbf{0,8263 $\pm$ 0,0019} & \textbf{0,6886 $\pm$ 0,0019} & 0,5378 $\pm$ 0,0168 & \textbf{0,1058 $\pm$ 0,0004} & 0,0053 $\pm$ 0,0013 & 0,0048 $\pm$ 0,0011 (GPU) \\
+\texttt{MLP + Temp. Scaling} & \textbf{0,4588 $\pm$ 0,0037} & \textbf{0,8263 $\pm$ 0,0019} & 0,6884 $\pm$ 0,0021 & 0,5402 $\pm$ 0,0185 & \textbf{0,1058 $\pm$ 0,0004} & \textbf{0,0049 $\pm$ 0,0011} & 0,0048 $\pm$ 0,0011 (GPU) \\
+\texttt{MLP (pos\_weight)} & 0,4575 $\pm$ 0,0045 & 0,8262 $\pm$ 0,0019 & 0,6877 $\pm$ 0,0011 & 0,5507 $\pm$ 0,0236 & 0,1780 $\pm$ 0,0012 & 0,2331 $\pm$ 0,0030 & 0,0045 $\pm$ 0,0007 (GPU) \\
+\texttt{MLP (pos\_weight) + TS} & 0,4575 $\pm$ 0,0045 & 0,8262 $\pm$ 0,0019 & 0,6879 $\pm$ 0,0008 & 0,5465 $\pm$ 0,0232 & 0,1765 $\pm$ 0,0012 & 0,2381 $\pm$ 0,0033 & 0,0045 $\pm$ 0,0007 (GPU) \\
 \hline
-\multicolumn{8}{l}{\textit{Catatan:} $\tau^*$ (validasi): CatNB 0,465; GaussNB 0,585; LogReg 0,271; LogReg(bal.) 0,664; BN 0,282; MLP 0,306; MLP+TS 0,303; MLP(pw) 0,688; MLP(pw)+TS 0,669. Pada $\tau=0{,}50$, Macro-F1 LogReg 0,5972, BN 0,5966, MLP 0,6067.}
+\multicolumn{8}{l}{\textit{Catatan:} AP = \textit{Average Precision} (\texttt{scikit-learn}). Waktu inferensi terpisah dari pra-proses CPU (\texttt{ClinicalDiscretizer} 0,0098 s vs. \texttt{StandardScaler} 0,0013 s; total \textit{end-to-end} LogReg 0,0043 s, MLP+TS 0,0061 s, BN 0,0118 s).}
 \end{tabular}%
 }
 \end{table*}
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.58\textwidth]{figures/main_reliability_calibration.png}
+  \includegraphics[width=0.47\textwidth]{figures/main_reliability_calibration.png}
   \caption{Diagram reliabilitas 15 bin seragam lintas paradigma beserta histogram jumlah sampel uji tanpa kliping (\textit{seed} 42; angka ECE/Brier 5 \textit{seed} tercantum di tiap kotak keterangan). Kurva \texttt{BayesianNetwork}, \texttt{MLP}, dan \texttt{MLP + Temp. Scaling} menempel dekat pada garis diagonal, sedangkan \texttt{CategoricalNB} \textit{overconfident} dan \texttt{MLP (pos\_weight) + TS} mengalami \textit{prior shift} parah.}
   \label{fig:reliability}
 \end{figure*}
@@ -224,12 +225,12 @@ Perangkat Keras & CPU 16 \textit{thread}; GPU NVIDIA GeForce RTX 3050 6GB Laptop
 \end{tabular}
 \end{table}
 
-Kualitas diskriminasi diukur melalui \textit{Macro-F1}, \textit{PR-AUC} (fokus kelas minoritas~\cite{saito2015}), \textit{ROC-AUC}, serta \textit{Recall} kelas positif. Kualitas kalibrasi diukur dengan \textit{Brier Score}~\cite{brier1950} dan ECE seragam $M = 15$ bin~\cite{guo2017}:
+Kualitas diskriminasi diukur melalui \textit{Macro-F1}, \textit{Average Precision} (AP, dilabeli PR-AUC pada grafik; fokus kelas minoritas~\cite{saito2015}), \textit{ROC-AUC}, serta \textit{Recall} kelas positif. Kualitas kalibrasi diukur dengan \textit{Brier Score}~\cite{brier1950} dan ECE seragam $M = 15$ bin~\cite{guo2017}:
 \begin{align}
   \mathrm{Brier} &= \frac{1}{n}\sum_{i=1}^{n}(\hat{p}_i - y_i)^2, \\
   \mathrm{ECE} &= \sum_{m=1}^{M}\frac{|B_m|}{n}\bigl|\bar{y}(B_m) - \bar{p}(B_m)\bigr|,
 \end{align}
-di mana $\bar{y}(B_m)$ dan $\bar{p}(B_m)$ masing-masing adalah fraksi positif aktual dan rata-rata probabilitas terprediksi pada bin $B_m$. Signifikansi perbedaan antar model diuji dengan \textit{paired t-test} dua sisi (dilengkapi \textit{Cohen's} $d_z$ dan uji non-parametrik Wilcoxon \textit{signed-rank}) lintas lima \textit{seed}. Karena ukuran sampel $n = 5$ \textit{seed} membatasi daya uji non-parametrik (nilai $p$ minimum Wilcoxon adalah $0{,}0625$), interpretasi utama memadukan $p$-value \textit{t-test} dengan besaran efek praktis ($\Delta$ dan $d_z$).
+di mana $\bar{y}(B_m)$ dan $\bar{p}(B_m)$ adalah fraksi positif aktual dan rata-rata probabilitas terprediksi pada bin $B_m$. Untuk mengendalikan kesalahan tipe-I multi-uji, 14 perbandingan utama pada Tabel~\ref{tab:stats} ditetapkan sebagai satu keluarga hipotesis dan dikoreksi dengan prosedur \textbf{Holm-Bonferroni} ($p_{\text{Holm-14}}$) disertai interval kepercayaan 95\% (95\% CI); koreksi Holm atas seluruh 36 uji di arsip CSV juga dicatat. Klaim kesetaraan kalibrasi diuji melalui \textbf{TOST} (\textit{Two One-Sided Tests}, margin $\pm 0{,}005$ ECE). Karena lima \textit{split} berulang saling berbagi data, kami menambahkan \textbf{\textit{paired nonparametric bootstrap}} (2.000 replikasi) pada 38.052 sampel uji independen \textit{seed} 42.
 
 \section{Hasil dan Pembahasan}
 
@@ -237,71 +238,72 @@ di mana $\bar{y}(B_m)$ dan $\bar{p}(B_m)$ masing-masing adalah fraksi positif ak
 Tabel~\ref{tab:results} menyajikan perbandingan lengkap sembilan konfigurasi model pada \textit{test set} terkunci (rata-rata $\pm$ SD lima \textit{seed}), sedangkan Tabel~\ref{tab:stats} merangkum uji statistik berpasangan untuk pasangan hipotesis utama. Kurva PR dan ROC ditampilkan pada Gambar~\ref{fig:pr_roc}.
 
 \begin{table}[t]
-\caption{Ringkasan Uji Statistik Berpasangan (\textit{Paired t-test}, $n = 5$ Seed)}
+\caption{Uji Statistik Berpasangan 14 Hipotesis Utama ($n=5$ Seed, Koreksi Holm-14)}
 \label{tab:stats}
 \centering
 \resizebox{\columnwidth}{!}{%
-\setlength{\tabcolsep}{2.6pt}
+\setlength{\tabcolsep}{2.2pt}
 \begin{tabular}{llrrrc}
 \hline
-\textbf{Pasangan (A vs. B)} & \textbf{Metrik} & $\Delta(A{-}B)$ & $d_z$ & $p$-val. & \textbf{Sig.} \\
+\textbf{Pasangan (A vs. B)} & \textbf{Metrik} & $\Delta$ [95\% CI] & $p_{\text{nom}}$ & $p_{\text{Holm}}$ & \textbf{Sig.} \\
 \hline
-BN vs. CatNB & Macro-F1 & $+$0,0092 & $+$1,35 & 0,0388 & Ya \\
-BN vs. CatNB & PR-AUC & $+$0,0187 & $+$1,64 & 0,0216 & Ya \\
-BN vs. CatNB & Brier $\downarrow$ & $-$0,0415 & $-$23,18 & $8{,}3{\times}10^{-7}$ & Ya \\
-BN vs. CatNB & ECE $\downarrow$ & $-$0,1149 & $-$51,74 & $3{,}3{\times}10^{-8}$ & Ya \\
+BN vs. CatNB & Macro-F1 & $+$0,0092 [$+$0,0008, $+$0,0177] & 0,0388 & 0,1165 & Nom. \\
+BN vs. CatNB & AP & $+$0,0187 [$+$0,0045, $+$0,0328] & 0,0216 & 0,0866 & Nom. \\
+BN vs. CatNB & Brier $\downarrow$ & $-$0,0415 [$-$0,0437, $-$0,0392] & $8{,}3{\times}10^{-7}$ & $1{,}1{\times}10^{-5}$ & Ya \\
+BN vs. CatNB & ECE $\downarrow$ & $-$0,1149 [$-$0,1177, $-$0,1122] & $3{,}3{\times}10^{-8}$ & $4{,}7{\times}10^{-7}$ & Ya \\
 \hline
-MLP+TS vs. LogReg & Macro-F1 & $+$0,0077 & $+$3,42 & 0,0016 & Ya \\
-MLP+TS vs. LogReg & PR-AUC & $+$0,0266 & $+$7,73 & $6{,}6{\times}10^{-5}$ & Ya \\
-MLP+TS vs. LogReg & ROC-AUC & $+$0,0076 & $+$6,62 & $1{,}2{\times}10^{-4}$ & Ya \\
-MLP+TS vs. LogReg & ECE $\downarrow$ & $-$0,0094 & $-$11,05 & $1{,}6{\times}10^{-5}$ & Ya \\
+MLP+TS vs. LogReg & Macro-F1 & $+$0,0077 [$+$0,0049, $+$0,0105] & 0,0016 & 0,0126 & Ya \\
+MLP+TS vs. LogReg & AP & $+$0,0266 [$+$0,0223, $+$0,0309] & $6{,}6{\times}10^{-5}$ & $6{,}6{\times}10^{-4}$ & Ya \\
+MLP+TS vs. LogReg & ROC & $+$0,0076 [$+$0,0062, $+$0,0091] & $1{,}2{\times}10^{-4}$ & 0,0011 & Ya \\
+MLP+TS vs. LogReg & ECE $\downarrow$ & $-$0,0094 [$-$0,0105, $-$0,0084] & $1{,}6{\times}10^{-5}$ & $1{,}8{\times}10^{-4}$ & Ya \\
 \hline
-MLP+TS vs. BN & Macro-F1 & $+$0,0120 & $+$2,13 & 0,0088 & Ya \\
-MLP+TS vs. BN & PR-AUC & $+$0,0254 & $+$2,53 & 0,0048 & Ya \\
-MLP+TS vs. BN & ROC-AUC & $+$0,0161 & $+$2,10 & 0,0093 & Ya \\
-MLP+TS vs. BN & ECE $\downarrow$ & $-$0,0011 & $-$0,54 & 0,2956 & Tidak \\
+MLP+TS vs. BN & Macro-F1 & $+$0,0120 [$+$0,0050, $+$0,0190] & 0,0088 & 0,0529 & Nom. \\
+MLP+TS vs. BN & AP & $+$0,0254 [$+$0,0129, $+$0,0379] & 0,0048 & 0,0337 & Ya \\
+MLP+TS vs. BN & ROC & $+$0,0161 [$+$0,0066, $+$0,0257] & 0,0093 & 0,0529 & Nom. \\
+MLP+TS vs. BN & ECE $\downarrow$ & $-$0,0011 [$-$0,0035, $+$0,0014] & 0,2956 & 0,4711 & Eq.$\dagger$ \\
 \hline
-MLP+TS vs. MLP & ECE $\downarrow$ & $-$0,0004 & $-$0,62 & 0,2355 & Tidak \\
-MLP(pw)+TS vs. (pw) & ECE $\downarrow$ & $+$0,0050 & $+$14,52 & $5{,}4{\times}10^{-6}$ & Ya* \\
+MLP+TS vs. MLP & ECE $\downarrow$ & $-$0,0004 [$-$0,0013, $+$0,0004] & 0,2355 & 0,4711 & Eq.$\dagger$ \\
+MLP(pw)+TS vs. (pw) & ECE $\downarrow$ & $+$0,0050 [$+$0,0046, $+$0,0054] & $5{,}4{\times}10^{-6}$ & $6{,}4{\times}10^{-5}$ & Ya* \\
 \hline
-\multicolumn{6}{p{8.0cm}}{\textit{*Signifikan ke arah memburuk (ECE naik setelah TS 1-skalar).}}
+\multicolumn{6}{p{8.4cm}}{\textit{Catatan:} Nom. = signifikan nominal ($p<0{,}05$) namun belum setelah Holm-14. $\dagger$Ekuivalensi TOST ($\pm 0{,}005$ ECE): $p_{\text{TOST}}=0{,}0054$ (MLP+TS vs. BN) dan $5{,}7{\times}10^{-5}$ (MLP+TS vs. MLP). *ECE memburuk setelah TS. Pada arsip 36 uji: 18 nominal, 11 Holm-36.}
 \end{tabular}%
 }
 \end{table}
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=0.95\columnwidth]{figures/main_pr_roc_curves.png}
-  \caption{Kurva \textit{Precision--Recall} dan ROC (plot pada \textit{seed} 42; angka di legenda menunjukkan mean $\pm$ SD lima \textit{seed}).}
+  \includegraphics[width=0.78\columnwidth]{figures/main_pr_roc_curves.png}
+  \caption{Kurva \textit{Precision--Recall} (AP) dan ROC (plot pada \textit{seed} 42; angka di legenda menunjukkan mean $\pm$ SD lima \textit{seed}).}
   \label{fig:pr_roc}
 \end{figure}
 
-Secara keseluruhan, \texttt{MLP (PyTorch)} dan \texttt{MLP + Temp. Scaling} mencatat performa diskriminasi tertinggi pada seluruh metrik ranking dan klasifikasi ter-tuning: PR-AUC \textbf{0,4588 $\pm$ 0,0037}, ROC-AUC \textbf{0,8263 $\pm$ 0,0019}, dan Macro-F1 \textbf{0,6884--0,6886}. Keunggulan ini signifikan secara statistik baik terhadap \texttt{LogisticRegression} (PR-AUC $+0{,}0266$, $p = 6{,}6\times 10^{-5}$; Macro-F1 $+0{,}0077$, $p = 0{,}0016$) maupun terhadap \texttt{BayesianNetwork} (PR-AUC $+0{,}0254$, $p = 0{,}0048$; ROC-AUC $+0{,}0161$, $p = 0{,}0093$). Kemampuan MLP menangkap interaksi non-linear antar indikator kesehatan menjelaskan konsistensi selisih positif tersebut dibandingkan batas keputusan linear \texttt{LogisticRegression}.
+{\sloppy
+Secara keseluruhan, \texttt{MLP (PyTorch)} dan \texttt{MLP + Temp. Scaling} mencatat performa diskriminasi tertinggi pada seluruh metrik ranking dan klasifikasi ter-tuning: AP \textbf{0,4588 $\pm$ 0,0037}, ROC-AUC \textbf{0,8263 $\pm$ 0,0019}, dan Macro-F1 \textbf{0,6884--0,6886}. Keunggulan atas \texttt{LogisticRegression} tetap signifikan setelah koreksi Holm-14 di semua metrik utama (AP $+0{,}0266$, $p_{\text{Holm}}=6{,}6\times 10^{-4}$; Macro-F1 $+0{,}0077$, $p_{\text{Holm}}=0{,}0126$). Terhadap \texttt{BayesianNetwork}, keunggulan AP signifikan ($+0{,}0254$, $p_{\text{Holm}}=0{,}0337$), sedangkan Macro-F1 dan ROC-AUC bersifat batas setelah koreksi ketat ($p_{\text{Holm}}=0{,}0529$); namun pada \textit{paired bootstrap} independen \textit{seed} 42 (38.052 sampel), selisih AP ($+0{,}0214$), ROC-AUC ($+0{,}0112$), dan Brier ($-0{,}0022$) seluruhnya signifikan ($p_{\text{boot-Holm}}=0{,}0080$).
 
-Di sisi pembanding probabilistik, \texttt{CategoricalNB} berbasis diskretisasi WHO mengungguli \texttt{GaussianNB} di seluruh metrik utama (PR-AUC 0,4147 vs. 0,3668; Brier 0,1502 vs. 0,2001). Ketika asumsi independensi bersyarat dilonggarkan oleh \texttt{BayesianNetwork}, performa melonjak signifikan atas \texttt{CategoricalNB} pada PR-AUC ($+0{,}0187$, $p = 0{,}0216$) dan Macro-F1 ($+0{,}0092$, $p = 0{,}0388$), bahkan sedikit melampaui rata-rata PR-AUC \texttt{LogisticRegression} (0,4334 vs. 0,4322). Selain itu, penyetelan ambang $\tau^*$ di data validasi terbukti krusial pada data tidak seimbang: pada ambang baku $\tau = 0{,}50$, \texttt{LogisticRegression}, \texttt{BayesianNetwork}, dan \texttt{MLP} hanya mencatat Macro-F1 0,5966--0,6067 (Recall+ 0,1853--0,1990), sedangkan pada $\tau^* \approx 0{,}27\text{--}0{,}31$ Macro-F1 melonjak menjadi 0,6764--0,6886 tanpa mengubah kalibrasi probabilitas.
+Di sisi pembanding probabilistik, \texttt{CategoricalNB} mengungguli \texttt{GaussianNB} di seluruh metrik utama. Ketika asumsi independensi bersyarat dilonggarkan oleh \texttt{BayesianNetwork}, performa melonjak secara nominal atas \texttt{CategoricalNB} pada AP ($+0{,}0187$, $p_{\text{nom}}=0{,}0216$, $p_{\text{Holm}}=0{,}0866$) dan Macro-F1 ($+0{,}0092$, $p_{\text{nom}}=0{,}0388$, $p_{\text{Holm}}=0{,}1165$), serta signifikan kuat pada \textit{paired bootstrap} \textit{seed} 42 (AP $+0{,}0252$, $p_{\text{boot-Holm}}=0{,}0080$). Penyetelan ambang $\tau^*$ di data validasi juga terbukti krusial: pada $\tau = 0{,}50$, Macro-F1 \texttt{LogReg}, \texttt{BN}, dan \texttt{MLP} hanya 0,5966--0,6067 (Recall+ 0,1853--0,1990), lalu melonjak menjadi 0,6764--0,6886 pada $\tau^* \approx 0{,}27\text{--}0{,}31$.\par}
 
 \subsection{Kalibrasi Probabilitas, Temperature Scaling, dan Ablation pos\_weight (RQ2)}
 Gambar~\ref{fig:reliability} memperlihatkan diagram reliabilitas 15 bin beserta histogram distribusi probabilitas prediksi tanpa kliping. Tiga temuan penting muncul dari analisis ini.
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.58\textwidth]{figures/bn_dag_markov_blanket.png}
+  \includegraphics[width=0.46\textwidth]{figures/bn_dag_markov_blanket.png}
   \caption{(A) DAG konsensus \textit{Bayesian Network} (\textit{edge} yang muncul $\ge 3/5$ \textit{seed}) dengan penataan konsentris berdasarkan peran terhadap target \texttt{Diabetes\_binary}. (B) Stabilitas keanggotaan \textit{Markov Blanket} lintas lima \textit{random seed}; delapan fitur konsisten 5/5 \textit{seed}.}
   \label{fig:bn_dag}
 \end{figure*}
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.60\textwidth]{figures/main_fn_error_profiles.png}
+  \includegraphics[width=0.48\textwidth]{figures/main_fn_error_profiles.png}
   \caption{Perbandingan profil rata-rata pasien \textit{False Negative} (merah) dan \textit{True Positive} (hijau) lintas empat model utama pada ambang optimal $\tau^*$ validasi (\textit{test set}, rata-rata lima \textit{seed}).}
   \label{fig:fn_profiles}
 \end{figure*}
 
-Pertama, \textbf{lompatan kalibrasi Bayesian Network}. \texttt{CategoricalNB} tampak sangat \textit{overconfident} dengan kurva reliabilitas yang mendatar jauh di bawah garis diagonal sempurna (ECE $= 0{,}1208 \pm 0{,}0015$), konsekuensi langsung dari perhitungan ganda bukti (\textit{double counting}) fitur yang berkorelasi erat. Sebaliknya, \texttt{BayesianNetwork} menurunkan ECE sebesar \textbf{20,4 kali lipat} menjadi \textbf{0,0059 $\pm$ 0,0011} ($p = 3{,}3\times 10^{-8}$) dan Brier Score dari 0,1502 ke 0,1088. Menariknya, selisih ECE antara \texttt{BayesianNetwork} dan \texttt{MLP + Temp. Scaling} (0,0059 vs. 0,0049) \textbf{tidak signifikan secara statistik} ($p = 0{,}2956$, Tabel~\ref{tab:stats}).
+Pertama, \textbf{lompatan kalibrasi Bayesian Network}. \texttt{CategoricalNB} tampak sangat \textit{overconfident} dengan kurva reliabilitas yang mendatar jauh di bawah garis diagonal sempurna (ECE $= 0{,}1208 \pm 0{,}0015$), konsekuensi langsung dari perhitungan ganda bukti (\textit{double counting}) fitur yang berkorelasi erat. Sebaliknya, \texttt{BayesianNetwork} menurunkan ECE sebesar \textbf{20,4 kali lipat} menjadi \textbf{0,0059 $\pm$ 0,0011} ($p_{\text{Holm}} = 4{,}7\times 10^{-7}$) dan Brier Score dari 0,1502 ke 0,1088. Menggunakan uji ekuivalensi TOST dengan margin $\pm 0{,}005$ ECE, kalibrasi \texttt{BayesianNetwork} dan \texttt{MLP + Temp. Scaling} (0,0059 vs. 0,0049; 95\% CI selisih [$-$0,0035, $+$0,0014]) terbukti \textbf{ekuivalen secara praktis} ($p_{\text{TOST}} = 0{,}0054$; \textit{paired bootstrap} \textit{seed} 42 CI [$-$0,0030, $+$0,0043]).
 
 Kedua, \textbf{MLP tabular dangkal sudah terkalibrasi baik}. Berlawanan dengan jaringan konvolusional dalam (\textit{ResNet/DenseNet}) yang sangat \textit{overconfident} pada studi Guo dkk.~\cite{guo2017}, arsitektur dua lapisan tersembunyi kami dengan \textit{Dropout}(0,2), \textit{weight decay} $10^{-4}$, dan \textit{early stopping} (berhenti rata-rata pada \textit{epoch} $14{,}4 \pm 4{,}4$) menghasilkan suhu optimal mendekati satu ($T = 0{,}9911 \pm 0{,}0050$, NLL validasi tetap 0,3389). Akibatnya, \textit{Temperature Scaling} hanya memberi perbaikan sangat kecil pada ECE (0,0053 $\rightarrow$ 0,0049, $p = 0{,}2355$), sejalan dengan temuan Niculescu-Mizil dan Caruana~\cite{niculescu2005} pada jaringan saraf berkapasitas moderat.
 
-Ketiga, \textbf{kegagalan skalar tunggal $T$ terhadap \textit{prior shift}}. Baik \texttt{LogisticRegression (balanced)} maupun \texttt{MLP (pos\_weight = 5,3456)} gagal meningkatkan ranking (PR-AUC bahkan sedikit turun menjadi 0,4306 dan 0,4575), namun merusak kalibrasi secara ekstrem: ECE melonjak ke \textbf{0,2383} (16,7$\times$ lebih buruk dari LogReg standar) dan \textbf{0,2331} (44$\times$ lebih buruk dari MLP tanpa bobot). Saat \textit{Temperature Scaling} diterapkan pada \texttt{MLP (pos\_weight)}, optimasi menemukan $T = 1{,}1394 \pm 0{,}0170$ yang memang sedikit menekan NLL validasi (0,5206 $\rightarrow$ 0,5186) dan Brier Score (0,1780 $\rightarrow$ 0,1765), tetapi justru \textbf{menaikkan ECE menjadi 0,2381} ($p = 5{,}4\times 10^{-6}$). Hal ini mengonfirmasi analisis Elkan~\cite{elkan2001}: pembobotan kelas menggeser \textit{intercept} prior secara aditif di ruang \textit{logit}, sehingga koreksi satu skalar $z/T$ tanpa suku bias tambahan gagal mengembalikan kurva reliabilitas ke diagonal.
+Ketiga, \textbf{kegagalan skalar tunggal $T$ terhadap \textit{prior shift}}. Baik \texttt{LogisticRegression (balanced)} maupun \texttt{MLP (pos\_weight = 5,3456)} gagal meningkatkan ranking (AP bahkan sedikit turun menjadi 0,4306 dan 0,4575), namun merusak kalibrasi secara ekstrem: ECE melonjak ke \textbf{0,2383} (16,7$\times$ lebih buruk dari LogReg standar) dan \textbf{0,2331} (44$\times$ lebih buruk dari MLP tanpa bobot). Saat \textit{Temperature Scaling} diterapkan pada \texttt{MLP (pos\_weight)}, optimasi menemukan $T = 1{,}1394 \pm 0{,}0170$ yang sedikit menekan NLL validasi (0,5206 $\rightarrow$ 0,5186) dan Brier Score (0,1780 $\rightarrow$ 0,1765), tetapi justru \textbf{menaikkan ECE menjadi 0,2381} ($p_{\text{Holm}} = 6{,}4\times 10^{-5}$). Hal ini mengonfirmasi analisis Elkan~\cite{elkan2001}: pembobotan kelas menggeser \textit{intercept} prior secara aditif di ruang \textit{logit}, sehingga koreksi satu skalar $z/T$ tanpa suku bias tambahan gagal mengembalikan kurva reliabilitas ke diagonal.
 
 \subsection{Interpretabilitas Struktural Bayesian Network (RQ3)}
 Dari pembelajaran struktur lima \textit{seed} (rata-rata waktu \textit{structure learning} 5,21 detik dan estimasi BDeu 0,13 detik per \textit{seed}), DAG BN memiliki 55--58 \textit{edge} (total 88 \textit{edge} unik; 36 \textit{edge} konsisten 5/5 \textit{seed} dan 52 \textit{edge} muncul $\ge 3/5$ \textit{seed}) dengan 2.089--2.414 parameter independen. Gambar~\ref{fig:bn_dag} menampilkan DAG konsensus beserta stabilitas keanggotaan \textit{Markov Blanket}.
@@ -312,36 +314,68 @@ Dari 21 fitur masukan, tepat \textbf{delapan fitur yang sama selalu membentuk \t
   \item \textbf{\textit{Child} dominan:} \texttt{BMI} (5/5), \texttt{HighChol} (5/5), dan \texttt{HvyAlcoholConsump} (5/5).
   \item \textbf{\textit{Spouse} dominan (\textit{collider}):} \texttt{Smoker} (5/5) dan \texttt{Income} (4/5 \textit{Spouse}, 1/5 \textit{Parent}).
 \end{itemize}
-Reduksi otomatis ke delapan fitur tersebut menjadikan inferensi eksak BN paling cepat di antara sembilan model (\textbf{0,0021 $\pm$ 0,0002 detik} untuk 38.052 sampel uji). Sebagai catatan kehati-hatian metodologis, orientasi panah seperti $\texttt{Diabetes\_binary} \rightarrow \texttt{BMI}$ atau $\rightarrow \texttt{HighChol}$ \textbf{bukan merupakan klaim kausalitas medis}, melainkan kelas ekuivalensi statistik (\textit{Markov equivalence}) yang ditemukan \textit{Hill-Climb} + BIC dari data survei potong-lintang. Sensitivitas orientasi \textit{edge} terhadap variasi sampel latih inilah yang menyebabkan simpangan baku PR-AUC BN ($\pm 0{,}0127$) lebih lebar dibanding \texttt{MLP} ($\pm 0{,}0037$) maupun \texttt{LogisticRegression} ($\pm 0{,}0013$).
+{\sloppy
+Reduksi otomatis ke delapan fitur tersebut menjadikan waktu inferensi \textit{model-only} BN tercepat pada CPU (\textbf{0,0021 $\pm$ 0,0002 detik} untuk 38.052 sampel uji). Namun ketika biaya pra-proses CPU disertakan (\texttt{Clinical\allowbreak Discretizer} 0,0098 s vs. \texttt{Standard\allowbreak Scaler} 0,0013 s), waktu \textit{end-to-end} tercepat diraih \texttt{Logistic\allowbreak Regression} (0,0043 s, CPU), diikuti \texttt{MLP+TS} (0,0061 s, GPU CUDA) dan \texttt{BN} (0,0118 s, CPU). Sebagai catatan kehati-hatian metodologis, orientasi panah seperti $\texttt{Diabetes\_binary} \rightarrow \texttt{BMI}$ atau $\rightarrow \texttt{HighChol}$ \textbf{bukan merupakan klaim kausalitas medis}, melainkan kelas ekuivalensi statistik (\textit{Markov equivalence}) dari data potong-lintang. Sensitivitas orientasi \textit{edge} terhadap sampel latih ini menjelaskan simpangan baku AP BN ($\pm 0{,}0127$) yang lebih lebar dibanding \texttt{MLP} ($\pm 0{,}0037$) maupun \texttt{LogisticRegression} ($\pm 0{,}0013$).\par}
 
-\subsection{Analisis Kesalahan False Negative, Keterbatasan, dan Implikasi Etis}
-Gambar~\ref{fig:fn_profiles} membandingkan profil klinis pasien berisiko yang terlewat (\textit{false negative}, FN) terhadap yang terdeteksi benar (\textit{true positive}, TP) pada ambang $\tau^*$ validasi (dari rata-rata 5.997 kasus positif per \textit{test set}). Seluruh paradigma menunjukkan tingkat FN yang hampir identik: \texttt{CategoricalNB} 46,25\% (2.773,4 kasus), \texttt{LogisticRegression} 46,01\% (2.759,0), \texttt{MLP + Temp. Scaling} 45,98\% (2.757,6), dan \texttt{BayesianNetwork} 45,96\% (2.756,4).
+\begin{table*}[t]
+\caption{(A) Uji Sensitivitas Profil Identik (5 Seed) dan (B) Trade-off Ambang Skrining Alternatif (Seed 42, 38.052 Sampel Uji)}
+\label{tab:sens_thr}
+\centering
+\resizebox{0.88\textwidth}{!}{%
+\renewcommand{\arraystretch}{0.90}
+\setlength{\tabcolsep}{2.8pt}
+\begin{tabular}{llcccc|llcccc}
+\hline
+\multicolumn{6}{c|}{\textbf{(A) Sensitivitas Tumpang Tindih Profil (Mean 5 Seed)}} & \multicolumn{6}{c}{\textbf{(B) Trade-off Ambang Skrining (Seed 42)}} \\
+\textbf{Protokol} & \textbf{Model} & \textbf{AP} & \textbf{ROC} & \textbf{F1 ($\tau^*$)} & \textbf{ECE} & \textbf{Model} & $\tau$ & \textbf{Sens.} & \textbf{Spec.} & \textbf{PPV} & \textbf{\%FN} \\
+\hline
+\texttt{group\_by\_profile} & \texttt{CatNB} & 0,4146 & 0,8056 & 0,6663 & 0,1213 & \texttt{BayesianNet} & 0,10 & 88,4\% & 56,6\% & 27,6\% & 11,6\% \\
+(253.680; 0\% irisan) & \texttt{BayesNet} & 0,4346 & 0,8089 & 0,6771 & \textbf{0,0050} & \texttt{BayesianNet} & 0,15 & 79,5\% & 67,8\% & 31,6\% & 20,5\% \\
+ & \texttt{LogReg} & 0,4333 & 0,8165 & 0,6788 & 0,0139 & \texttt{BayesianNet} & 0,20 & 71,2\% & 75,9\% & 35,6\% & 28,8\% \\
+ & \texttt{MLP+TS} & \textbf{0,4589} & \textbf{0,8240} & \textbf{0,6871} & 0,0057 & \texttt{BayesianNet} & $\tau^*$(0,295) & 52,0\% & 87,2\% & 43,1\% & 48,0\% \\
+\cline{1-6}
+\texttt{deduplicated} & \texttt{CatNB} & 0,4228 & 0,7917 & 0,6627 & 0,1159 & \texttt{BayesianNet} & 0,50 & 19,3\% & 97,2\% & 56,4\% & 80,7\% \\
+\cline{7-12}
+(229.781; 17,29\%+) & \texttt{BayesNet} & 0,4416 & 0,7963 & 0,6716 & \textbf{0,0054} & \texttt{MLP+TS} & 0,10 & 89,0\% & 57,6\% & 28,2\% & 11,0\% \\
+ & \texttt{LogReg} & 0,4360 & 0,8030 & 0,6731 & 0,0138 & \texttt{MLP+TS} & 0,15 & 81,4\% & 68,5\% & 32,6\% & 18,6\% \\
+ & \texttt{MLP+TS} & \textbf{0,4652} & \textbf{0,8115} & \textbf{0,6820} & 0,0055 & \texttt{MLP+TS} & 0,20 & 72,2\% & 77,0\% & 37,0\% & 27,8\% \\
+\multicolumn{6}{l|}{\textit{Catatan:} SD kecil (AP $\le 0{,}0076$; F1 $\le 0{,}0049$; ECE $\le 0{,}0026$).} & \texttt{MLP+TS} & $\tau^*$(0,300) & 53,8\% & 87,4\% & 44,5\% & 46,2\% \\
+\multicolumn{6}{l|}{Pada \texttt{group\_by\_profile}: $n_{\text{test}}\approx 37.943$ (15,80\% positif).} & \texttt{MLP+TS} & 0,50 & 18,0\% & 97,7\% & 58,9\% & 82,0\% \\
+\hline
+\end{tabular}%
+}
+\end{table*}
 
-Pasien FN secara konsisten tampak ``lebih sehat'' secara survei dibanding pasien TP: rata-rata BMI berkisar 28,8--29,9 kg/m$^2$ (dibanding 33,4--34,4), prevalensi hipertensi 52,4--57,0\% (dibanding 88,8--92,6\%), skor \texttt{GenHlth} 2,6--2,7 (dibanding 3,7--3,8), serta rata-rata hari sakit fisik 2,2--4,5 hari/bulan (dibanding 10,6--12,6). Keseragaman pola kegagalan ini menegaskan bahwa sekitar 46\% FN merupakan batas intrinsik lingkungan \textit{partially observable} tanpa biomarker biokimia (glukosa darah puasa/HbA1c), bukan semata keterbatasan arsitektur model.
+\subsection{Analisis Kesalahan False Negative, Uji Sensitivitas, dan Keterbatasan}
+Gambar~\ref{fig:fn_profiles} membandingkan profil klinis kasus positif yang terlewat (\textit{false negative}, FN) terhadap yang terdeteksi benar (\textit{true positive}, TP) pada titik operasi $\tau^*$ optimal Macro-F1 (dari rata-rata 5.997 kasus positif per \textit{test set}). Seluruh paradigma mencatat tingkat FN serupa: \texttt{CategoricalNB} 46,25\%, \texttt{LogisticRegression} 46,01\%, \texttt{MLP+TS} 45,98\%, dan \texttt{BayesianNetwork} 45,96\%. Pasien FN tampak ``lebih sehat'' secara survei (BMI 28,8--29,9 vs. 33,4--34,4 kg/m$^2$; hipertensi 52,4--57,0\% vs. 88,8--92,6\%; \texttt{GenHlth} 2,6--2,7 vs. 3,7--3,8; hari sakit fisik 2,2--4,5 vs. 10,6--12,6 hari).
 
-Tiga keterbatasan lain perlu dicatat secara transparan: (1) keberadaan 23.899 profil survei identik dapat sedikit memengaruhi variasi evaluasi bila ada responden berbeda berprofil sama di antara \textit{Train} dan \textit{Test}; (2) dataset bersifat potong-lintang dari populasi AS tahun 2015 sehingga generalisasi ke populasi Indonesia memerlukan validasi eksternal; dan (3) struktur BN belum menyertakan batasan arah kausal (\textit{expert knowledge}) sehingga dapat membalik relasi klinis.
+Meski demikian, angka $\sim$46\% tersebut \textbf{bukan batas intrinsik mutlak}, melainkan konsekuensi titik operasi $\tau^*$ yang memaksimalkan Macro-F1. Sebagaimana terlihat pada Tabel~\ref{tab:sens_thr}(B), menurunkan ambang skrining ke $\tau = 0{,}10$ menekan tingkat FN \texttt{MLP+TS} menjadi 11,0\% (sensitivitas 89,0\%) dan \texttt{BN} menjadi 11,6\% (sensitivitas 88,4\%), dengan konsekuensi penurunan spesifisitas (56,6--57,6\%) dan PPV (27,6--28,2\%).
+
+Tabel~\ref{tab:sens_thr}(A) menjawab kekhawatiran tumpang tindih profil 21-fitur. Ketika seluruh 253.680 sampel dipisah secara ketat menggunakan \texttt{group\_by\_profile} (0\% irisan profil antar partisi), seluruh metrik utama bergeser sangat kecil ($|\Delta\text{AP}| \le 0{,}0012$, $|\Delta\text{F1}| \le 0{,}0019$, $|\Delta\text{ECE}| \le 0{,}0009$): \texttt{MLP+TS} tetap unggul dalam diskriminasi (AP 0,4589), dan \texttt{BN} bahkan mencatat ECE terendah (0,0050). Pada skema \texttt{deduplicated} (229.781 baris unik; prior positif naik ke 17,29\%), AP seluruh model naik tipis dan ROC-AUC turun seragam ($\sim$0,014), tanpa mengubah peringkat maupun keunggulan kalibrasi \texttt{BN}/\texttt{MLP+TS}.
+
+Keterbatasan utama penelitian ini adalah: (1) sifat survei potong-lintang AS tahun 2015 tanpa biomarker laboratorium (HbA1c/glukosa) sehingga tidak mendukung klaim prediksi risiko prospektif maupun manfaat klinis tanpa validasi eksternal; (2) 1.804 profil 21-fitur memiliki label biner bertentangan akibat observasi parsial; dan (3) struktur BN belum mengintegrasikan batasan arah kausal pakar klinis.
 
 \section{Kesimpulan}
 
-Penelitian ini membandingkan \textit{Bayesian Network} (Rumpun C) dan \textit{PyTorch MLP} (Rumpun E) terhadap empat \textit{baseline} pada 253.680 sampel CDC BRFSS 2015 dengan protokol bebas kebocoran data lima \textit{random seed}. Menjawab ketiga rumusan masalah:
+Penelitian ini membandingkan \textit{Bayesian Network} (Rumpun C) dan \textit{PyTorch MLP} (Rumpun E) terhadap empat \textit{baseline} pada 253.680 sampel CDC BRFSS 2015 (skrining potong-lintang; pra-pemrosesan \textit{train-only} lima \textit{random seed}, diperkuat uji sensitivitas profil identik). Menjawab ketiga rumusan masalah:
 {\sloppy
 \begin{enumerate}
-  \item \textbf{RQ1:} \texttt{MLP + Temp. Scaling} mencapai diskriminasi terbaik secara signifikan (PR-AUC 0,4588 $\pm$ 0,0037, ROC-AUC 0,8263 $\pm$ 0,0019, Macro-F1 0,6884 $\pm$ 0,0021) mengungguli \texttt{LogisticRegression} dan \texttt{BayesianNetwork} ($p < 0{,}01$). Sementara itu, \texttt{BayesianNetwork} melampaui \texttt{CategoricalNB} secara signifikan (PR-AUC $+0{,}0187$, $p = 0{,}0216$).
-  \item \textbf{RQ2:} \texttt{BayesianNetwork} memangkas ECE 20,4 kali lipat dibanding \texttt{CategoricalNB} (0,1208 $\rightarrow$ 0,0059) hingga setara secara statistik dengan \texttt{MLP + Temp. Scaling} (0,0049, $p = 0{,}2956$). MLP tabular dangkal tanpa bobot sudah terkalibrasi baik ($T = 0{,}9911$), sedangkan \textit{Temperature Scaling} satu skalar gagal memperbaiki \textit{prior shift} akibat \texttt{pos\_weight} (ECE 0,2331 $\rightarrow$ 0,2381).
-  \item \textbf{RQ3:} BN menawarkan transparansi dan efisiensi tertinggi lewat delapan fitur \textit{Markov Blanket} stabil (5/5 \textit{seed}) serta waktu inferensi tercepat (0,0021 detik), meski tidak dapat ditafsirkan secara kausal. Seluruh model tetap melewatkan sekitar 46\% pasien positif bergejala ringan akibat keterbatasan observasi survei tanpa uji laboratorium.
+  \item \textbf{RQ1:} \texttt{MLP + Temp. Scaling} mencapai diskriminasi terbaik (AP 0,4588 $\pm$ 0,0037, ROC-AUC 0,8263 $\pm$ 0,0019, Macro-F1 0,6884 $\pm$ 0,0021), unggul signifikan atas \texttt{LogReg} (Holm-14 $p \le 0{,}0126$) dan pada AP atas \texttt{BN} ($p_{\text{Holm}}=0{,}0337$). Keunggulan \texttt{BN} atas \texttt{CatNB} bersifat nominal ($p_{\text{nom}}=0{,}0216$) dan terkonfirmasi \textit{paired bootstrap} \textit{seed} 42 ($p_{\text{boot-Holm}}=0{,}0080$).
+  \item \textbf{RQ2:} \texttt{BayesianNetwork} memangkas ECE 20,4$\times$ dibanding \texttt{CatNB} ($0{,}1208 \rightarrow 0{,}0059$, Holm-14 $p = 4{,}7\times 10^{-7}$) dan terbukti ekuivalen dalam margin $\pm 0{,}005$ ECE terhadap \texttt{MLP+TS} (TOST $p = 0{,}0054$). MLP dangkal tanpa bobot sudah terkalibrasi baik ($T=0{,}9911$), sedangkan TS satu skalar gagal memperbaiki \textit{prior shift} akibat \texttt{pos\_weight} ($0{,}2331 \rightarrow 0{,}2381$).
+  \item \textbf{RQ3:} BN menawarkan transparansi delapan fitur \textit{Markov Blanket} stabil (5/5 \textit{seed}) dan inferensi \textit{model-only} CPU tercepat (0,0021 s; meski total \textit{end-to-end} tercepat adalah \texttt{LogReg} 0,0043 s). Seluruh temuan tetap bertahan tanpa tumpang tindih profil 21-fitur (\texttt{group\_by\_profile}). Tingkat FN $\sim$46\% pada $\tau^*$ dapat ditekan hingga 11--12\% pada $\tau=0{,}10$ dengan konsekuensi penurunan spesifisitas dan PPV.
 \end{enumerate}\par}
 
 Riset lanjutan disarankan menguji koreksi bias analitis $-\ln(\texttt{pos\_weight})$ atau \textit{Platt scaling} dua parameter untuk model berbobot kelas, menyematkan pengetahuan pakar klinis (\textit{black-list}/\textit{white-list edge}) pada \textit{structure learning} BN untuk meningkatkan stabilitas arah graf, serta mengevaluasi integrasi data laboratorium atau validasi silang pada populasi di luar Amerika Serikat.
 
 \section*{Acknowledgment}
 {\small\sloppy
-Penulis mengungkapkan secara transparan bahwa dalam penyusunan penelitian ini digunakan alat kecerdasan buatan generatif (\textit{Google Antigravity}) untuk membantu penulisan kerangka kode pipeline Python, pemformatan naskah LaTeX IEEE, serta penyuntingan bahasa. Seluruh eksekusi eksperimen lima \textit{seed}, pengujian otomatis (\textit{11/11 pytest}), verifikasi referensi, dan interpretasi temuan ilmiah telah diperiksa serta dipertanggungjawabkan secara penuh oleh para penulis. Seluruh kode sumber, panduan reproduksi (\texttt{REPRODUCE.md}), dan notebook siap jalankan tersedia pada repositori GitHub publik di \url{https://github.com/bsrmdn/riset-mini-kecerdasan-buatan} (termasuk notebook Google Colab \texttt{notebooks/\allowbreak diabetes\_risk\_colab.ipynb}).\par}
+Penulis mengungkapkan secara transparan bahwa dalam penyusunan penelitian ini digunakan alat kecerdasan buatan generatif (\textit{Google Antigravity}) untuk membantu penulisan kerangka kode pipeline Python, pemformatan naskah LaTeX IEEE, serta penyuntingan bahasa. Seluruh eksekusi eksperimen lima \textit{seed}, pengujian otomatis (\textit{14/14 pytest}), verifikasi referensi, dan interpretasi temuan ilmiah telah diperiksa serta dipertanggungjawabkan secara penuh oleh para penulis. Seluruh kode sumber, panduan reproduksi (\texttt{REPRODUCE.md}), dan notebook siap jalankan tersedia pada repositori GitHub publik di \url{https://github.com/bsrmdn/riset-mini-kecerdasan-buatan} (termasuk notebook Google Colab \texttt{notebooks/\allowbreak diabetes\_risk\_colab.ipynb}).\par}
 
 \section*{Author Contributions}
 {\small\sloppy
 Berdasarkan taksonomi CRediT: \textbf{Bastiar Ramadan} berkontribusi pada konseptualisasi, metodologi, pengembangan perangkat lunak pipeline eksperimen (EDA, baseline, Bayesian Network, PyTorch MLP), validasi pengujian otomatis, visualisasi, dan penulisan draf awal. \textbf{Ahmad Zacky Syafa} berkontribusi pada kurasi data dan eksplorasi awal, tinjauan pustaka dan sintesis literatur, analisis formal hasil statistik serta \textit{error analysis} \textit{false negative}, penulisan draf awal, dan peninjauan serta penyuntingan akhir naskah.\par}
 
 \bibliographystyle{IEEEtran}
-\bibliography{references}
+{\small\bibliography{references}}
 
 \end{document}

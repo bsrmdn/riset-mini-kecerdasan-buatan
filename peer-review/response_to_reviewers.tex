@@ -1,0 +1,82 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\IfFileExists{ptmr8t.tfm}{\usepackage[T1]{fontenc}}{%
+  \renewcommand{\rmdefault}{cmr}%
+  \renewcommand{\sfdefault}{cmss}%
+  \renewcommand{\ttdefault}{cmtt}%
+}
+\usepackage[top=1.2cm,bottom=1.2cm,left=1.35cm,right=1.35cm]{geometry}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{url}
+
+\pagestyle{empty}
+\renewcommand{\baselinestretch}{0.96}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+
+\begin{document}
+
+\begin{center}
+{\large\bfseries Tanggapan atas Peer Review Antarkelompok (Revisi Final)}\\[2pt]
+{\small MK TIF1347 Kecerdasan Buatan --- Program Studi Teknik Informatika, FKI, Universitas Muhammadiyah Surakarta}
+\end{center}
+\vspace{-4pt}
+\hrule height 1pt
+\vspace{4pt}
+
+{\footnotesize
+\textbf{Judul Paper:} Perbandingan Bayesian Network dan Multi-Layer Perceptron (PyTorch) untuk Prediksi Risiko Diabetes pada Data Kesehatan Tidak Seimbang: Analisis Akurasi, Kalibrasi Probabilitas, dan Interpretabilitas\\
+\textbf{Penulis:} Bastiar Ramadan (L200240209), Ahmad Zacky Syafa (L200240187)\\
+\textbf{Kelompok Penelaah:} Ikhsan Yusuf Hidayat (L200240175), Yoga Putra Aditama (L200240184), Alam Firmansyah (L200240212)\\
+\textbf{Basis Telaah:} \texttt{Peer\_Review\_Riset\_Mini\_Diabetes\_BN\_MLP.pdf} (atas repositori \texttt{tree ee49e1dc}) $\cdot$ \textbf{Tanggal Revisi:} 29 Desember 2026
+}
+
+\vspace{4pt}
+Kami berterima kasih atas telaah konstruktif dari kelompok penelaah, termasuk verifikasi ulang 216 angka agregasi CSV. Seluruh masukan mayor maupun catatan minor telah kami tindak lanjuti secara empiris pada kode, dokumentasi, dan naskah IEEE 7 halaman (6 halaman isi + halaman 7 Referensi). Ringkasan perubahan \textit{point-by-point} disajikan di bawah ini.
+
+\vspace{3pt}
+{\scriptsize
+\renewcommand{\arraystretch}{1.22}
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{1.95cm}|>{\raggedright\arraybackslash}p{3.40cm}|X|>{\raggedright\arraybackslash}p{3.25cm}|}
+\hline
+\textbf{Poin Review} & \textbf{Ringkasan Masukan Penelaah} & \textbf{Tindakan Perbaikan \& Bukti Empiris Baru} & \textbf{Lokasi Perubahan} \\
+\hline
+\textbf{Masukan 01}\newline Profil identik \& potensi kebocoran &
+Terdapat 23.899 baris duplikat (9,42\%) dan \textit{split} stratifikasi berbasis baris belum mengukur risiko optimisme akibat profil berulang; lunakkan klaim ``bebas kebocoran''. &
+\textbf{Selesai penuh.} (1) Klaim diubah menjadi ``pra-pemrosesan bebas kebocoran (\textit{train-only fitting})''. (2) Audit irisan lintas 5 \textit{seed} melaporkan 23.899 duplikat 22-kolom, 25.772 duplikat 21-fitur, 1.804 profil label bertentangan (6.057 baris), serta rata-rata \textbf{12,88\%} baris uji (4,66\% pos.; 14,42\% neg.) beririsan profil dengan \textit{Train}. (3) Dijalankan \textbf{2 uji sensitivitas 5 \textit{seed}}: \texttt{group\_by\_profile} (253.680 baris, \textbf{0\% irisan} 21-fitur): \texttt{BN} AP 0,4346, F1 0,6771, ECE \textbf{0,0050}; \texttt{MLP+TS} AP \textbf{0,4589}, F1 \textbf{0,6871}, ECE 0,0057 ($|\Delta\text{AP}|\le 0{,}0012$, $|\Delta\text{ECE}|\le 0{,}0009$ vs. utama). Pada \texttt{deduplicated} (229.781 baris, 17,29\% pos.): peringkat dan keunggulan kalibrasi tetap identik (\texttt{BN} ECE 0,0054; \texttt{MLP+TS} 0,0055 vs. \texttt{CatNB} 0,1159). &
+Abstrak; Bag. I, III.A, V.D, VI; Tabel IV(A); \texttt{sensitivity.py}; \texttt{run\_sensitivity.py}; \texttt{sensitivity\_*.csv} \\
+\hline
+\textbf{Masukan 02}\newline Multi-uji, CI, ekuivalensi, \& independensi &
+Uji \textit{t} tanpa koreksi (18 nominal vs. 11 Holm-36); 5 \textit{split} berbagi data; $p=0{,}2956$ tidak membuktikan BN dan MLP setara; laporkan CI dan uji ekuivalensi. &
+\textbf{Selesai penuh.} (1) Ditetapkan keluarga utama \textbf{14 hipotesis} (Tabel III) dengan koreksi \textbf{Holm-Bonferroni} (\textbf{8/14} tetap signifikan; \textbf{11/36} pada arsip CSV) dan \textbf{95\% CI}. Teks kini membedakan hasil Holm-signifikan (\texttt{MLP+TS vs. LogReg} $p_{\text{Holm}}\le 0{,}0126$; \texttt{MLP+TS vs. BN} AP $p_{\text{Holm}}=0{,}0337$) dari nominal/batas (\texttt{BN vs. CatNB} AP $p_{\text{nom}}=0{,}0216$, $p_{\text{Holm}}=0{,}0866$). (2) Klaim kesetaraan berbasis $p=0{,}2956$ diganti uji ekuivalensi \textbf{TOST} (margin $\pm 0{,}005$ ECE): \texttt{MLP+TS vs. BN} \textbf{$p_{\text{TOST}}=0{,}0054$}. (3) Ditambah \textbf{\textit{paired bootstrap}} (2.000 replikasi) pada 38.052 sampel uji independen \textit{seed} 42: \texttt{BN vs. CatNB} (AP $+0{,}0252$), \texttt{MLP+TS vs. LogReg} (AP $+0{,}0304$), \texttt{MLP+TS vs. BN} (AP $+0{,}0214$), dan \texttt{MLP(pw)+TS vs. (pw)} (ECE $+0{,}0050$) seluruhnya $p_{\text{boot-Holm}}=0{,}0080$; ECE \texttt{MLP+TS vs. BN} 95\% CI [$-$0,0030, $+$0,0043]. &
+Abstrak; Bag. I, IV, V.A, V.B, VI; Tabel III; \texttt{comparison.py}; \texttt{statistical\_tests.csv}; \texttt{bootstrap\_seed42.csv} \\
+\hline
+\textbf{Masukan 03}\newline Target potong-lintang \& ambang FN &
+Hindari klaim risiko prospektif tanpa data longitudinal; 46\% FN bukan batas intrinsik; laporkan \textit{trade-off} Sens/Spec/PPV/FN pada ambang alternatif. &
+\textbf{Selesai penuh.} (1) Seluruh naskah dibingkai ketat sebagai \textbf{skrining awal status prediabetes/diabetes potong-lintang} (\textit{cross-sectional}), tanpa klaim prediksi prospektif maupun manfaat klinis tanpa validasi eksternal. (2) Klaim ``batas intrinsik mutlak'' dihapus. (3) Ditambahkan Tabel IV(B) pada \textit{seed} 42 ($\tau=0{,}10; 0{,}15; 0{,}20; \tau^*; 0{,}50$): pada $\tau=0{,}10$, FN \texttt{MLP+TS} turun dari 46,2\% ($\tau^*=0{,}300$) ke \textbf{11,0\%} (Sens. 89,0\%, Spec. 57,6\%, PPV 28,2\%) dan \texttt{BN} dari 48,0\% ($\tau^*=0{,}295$) ke \textbf{11,6\%} (Sens. 88,4\%, Spec. 56,6\%, PPV 27,6\%). &
+Abstrak; Bag. I, III.A, V.D, VI; Tabel IV(B); \texttt{screening\_thresholds\_\allowbreak seed42.csv} \\
+\hline
+\textbf{Masukan 04}\newline README, Colab, hash, \& similarity &
+README utama berisi instruksi dosen; kunci versi \texttt{pgmpy} dan hash dataset di Colab; cantumkan commit; catat run bersih dan similarity resmi. &
+\textbf{Selesai (kecuali Turnitin eksternal).} (1) Ketentuan tugas asli diarsipkan di \texttt{docs/Ketentuan\_Tugas.md}; \texttt{README.md} root kini menjadi README proyek penuh (ringkasan hasil, tautan \texttt{REPRODUCE.md}, PDF paper, notebook, tanggapan review, SHA-256 dataset). (2) Notebook Colab mengunci \texttt{pgmpy==1.1.2}, mencetak \texttt{git rev-parse --short HEAD}, memverifikasi \textbf{SHA-256} (\texttt{a971809d...f9861}), dan menyertakan perintah \texttt{run\_sensitivity.py}. (3) Run uji otomatis bersih: \textbf{14/14 \texttt{pytest} lulus} (termasuk 3 tes baru: Holm/TOST, \texttt{group\_by\_profile} 0\% irisan, monotonisitas ambang). (4) Laporan \textit{similarity} (Turnitin) tidak dapat dijalankan di lingkungan lokal dan akan dilampirkan terpisah pada paket pengumpulan final. &
+\texttt{README.md}; \texttt{docs/Ketentuan\_Tugas.md}; \texttt{REPRODUCE.md}; \texttt{diabetes\_risk\_colab.ipynb}; \texttt{test\_main\_experiments.py} \\
+\hline
+\textbf{Catatan Minor}\newline AP, waktu CPU/GPU, \& nama PDF &
+Sebutkan PR-AUC sebagai Average Precision (AP); bedakan waktu CPU/GPU dan biaya pra-proses; sesuaikan nama PDF dengan nomor kelompok. &
+\textbf{Selesai.} (1) Seluruh metrik ranking minoritas dinyatakan sebagai \textbf{Average Precision (AP)} (\texttt{scikit-learn}). (2) Tabel I mencantumkan label perangkat (\textbf{CPU} untuk NB/LogReg/BN; \textbf{GPU CUDA} untuk MLP), dan biaya pra-proses CPU dipisah: \texttt{ClinicalDiscretizer} 0,0098 s vs. \texttt{StandardScaler} 0,0013 s (total \textit{end-to-end}: \texttt{LogReg} 0,0043 s, \texttt{MLP+TS} 0,0061 s, \texttt{BN} 0,0118 s). (3) Nama PDF tetap \texttt{AI2026\_Bastiar\_AhmadZacky\_DiabetesRisk\_BN\_MLP.pdf} karena kelas Kecerdasan Buatan kami tidak menggunakan nomor kelompok. &
+Abstrak; Bag. IV, V.C, VI; Tabel I; {\tiny\texttt{preprocessing\_\allowbreak timing\_\allowbreak seed42.csv}} \\
+\hline
+\end{tabularx}
+}
+
+\vspace{5pt}
+{\footnotesize\sloppy
+\textbf{Ringkasan Verifikasi Akhir:} (i) Kompilasi LaTeX paper IEEE \texttt{paper/main.pdf} menghasilkan tepat \textbf{7 halaman} (6 halaman isi + halaman 7 akhir Kesimpulan, Acknowledgment, Author Contributions, dan seluruh 14 referensi BibTeX; 0 \textit{warning} BibTeX). (ii) Tampilan visual seluruh halaman telah diperiksa ulang. (iii) Seluruh metrik tabel utama, statistik Holm/TOST/\textit{bootstrap}, ambang skrining, dan uji sensitivitas cocok otomatis dengan CSV di \texttt{outputs/comparison/}. (iv) Repositori kelompok penelaah (\texttt{peer-reviewing/}) dikecualikan lewat \texttt{.gitignore}. (v) Pemeriksaan keaslian 14 referensi (9 PDF \textit{open-access} di \texttt{references/}, 5 metadata DOI/ISBN/URL resmi) dan pengumpulan laporan Turnitin diverifikasi secara mandiri oleh penulis sebelum unggah final.\par}
+
+\vspace{4pt}
+{\footnotesize\sloppy
+\textbf{Tautan Artefak:} Repositori: \url{https://github.com/bsrmdn/riset-mini-kecerdasan-buatan} $\cdot$ Paper final: \texttt{paper/\allowbreak AI2026\_Bastiar\_AhmadZacky\_\allowbreak DiabetesRisk\_BN\_MLP.pdf} $\cdot$ Panduan: \texttt{REPRODUCE.md} $\cdot$ Sensitivitas: \texttt{scripts/run\_sensitivity.py} $\cdot$ Markdown: \texttt{peer-review/response\_to\_reviewers.md}.\par}
+
+\end{document}
